@@ -1,0 +1,85 @@
+name: Daily Database Backup
+
+on:
+  schedule:
+    - cron: '0 4 * * *'    # Runs every day at 4:00 AM UTC
+  workflow_dispatch:         # Lets you trigger it manually from GitHub
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get install -y curl ca-certificates
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc --fail https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          sudo sh -c 'echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" > /etc/apt/sources.list.d/pgdg.list'
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump the database
+        env:
+          DATABASE_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          /usr/lib/postgresql/17/bin/pg_dump "$DATABASE_URL" --no-owner --no-acl | gzip > backup_$(date +%Y-%m-%d).sql.gz
+
+      - name: Verify backup integrity
+        run: |
+          FILE="backup_$(date +%Y-%m-%d).sql.gz"
+
+          # Check file exists
+          if [ ! -f "$FILE" ]; then
+            echo "ERROR: Backup file not found!"
+            exit 1
+          fi
+
+          # Check minimum size (10 KB = 10240 bytes)
+          SIZE=$(stat -c%s "$FILE")
+          echo "Backup size: $(numfmt --to=iec $SIZE)"
+          if [ "$SIZE" -lt 10240 ]; then
+            echo "ERROR: Backup is only ${SIZE} bytes — too small, likely empty or corrupt!"
+            exit 1
+          fi
+
+          # Verify gzip file is not corrupted
+          echo "Running gzip integrity check..."
+          gzip -t "$FILE" && echo "gzip integrity: PASSED"
+
+          # Peek at SQL header to confirm it's a real PostgreSQL dump
+          echo ""
+          echo "--- SQL dump header (first 8 lines) ---"
+          zcat "$FILE" | head -8
+          echo "----------------------------------------"
+
+          # Generate SHA256 checksum
+          sha256sum "$FILE" > "${FILE}.sha256"
+          echo ""
+          echo "SHA256: $(cat ${FILE}.sha256)"
+
+      - name: Upload backup to Cloudflare R2
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          FILE="backup_$(date +%Y-%m-%d).sql.gz"
+          aws s3 cp "$FILE" \
+            s3://cmp-backups/daily/"$FILE" \
+            --endpoint-url "$R2_ENDPOINT"
+          aws s3 cp "${FILE}.sha256" \
+            s3://cmp-backups/daily/"${FILE}.sha256" \
+            --endpoint-url "$R2_ENDPOINT"
+
+      - name: Confirm upload
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+        run: |
+          echo "Backup complete. Files in bucket:"
+          aws s3 ls s3://cmp-backups/daily/ --endpoint-url "$R2_ENDPOINT"

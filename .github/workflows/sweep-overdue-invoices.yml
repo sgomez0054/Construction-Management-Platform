@@ -1,0 +1,85 @@
+name: Nightly Overdue Invoice Sweep
+
+# Calls POST /api/cron/sweep-overdue-invoices, which promotes 'sent' invoices
+# whose due date has passed into 'past-due'. Without this sweep, invoices stay
+# in 'sent' forever and the Past Due KPI silently under-reports.
+#
+# The endpoint is idempotent (re-running on the same day is a no-op for
+# already-promoted rows) and rate-limited to 12/hour, so an occasional manual
+# dispatch on top of the schedule is safe.
+#
+# Reads secrets stored in the GitHub repo:
+#
+#   CRON_SECRET       — same value as in Railway (X-Cron-Secret header;
+#                       the endpoint returns 503 if Railway has no CRON_SECRET
+#                       set, and 401 on mismatch)
+#   CF_ORIGIN_SECRET  — same value as in Railway (X-CF-Secret header, required
+#                       because production is behind Cloudflare's origin-pull
+#                       guard)
+#   API_URL           — base URL of the backend (default below if unset)
+#
+# To populate these secrets:
+#   GitHub repo → Settings → Secrets and variables → Actions → New
+#   repository secret. Copy the values from Railway:
+#       railway variables --kv | grep -E '^(CRON_SECRET|CF_ORIGIN_SECRET)='
+
+on:
+  schedule:
+    # 08:00 UTC daily — midnight Pacific, so due dates in every US timezone
+    # have fully rolled over before the sweep compares them to today's date
+    # (the endpoint compares against the server's UTC date).
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sweep-overdue-invoices
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sweep:
+    name: Promote past-due invoices
+    runs-on: ubuntu-latest
+
+    env:
+      API_URL:     ${{ secrets.API_URL || 'https://api.example.com' }}
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      CF_SECRET:   ${{ secrets.CF_ORIGIN_SECRET }}
+
+    steps:
+      - name: Verify required secrets present
+        run: |
+          missing=""
+          [ -z "$CRON_SECRET" ] && missing="$missing CRON_SECRET"
+          [ -z "$CF_SECRET" ]   && missing="$missing CF_ORIGIN_SECRET"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing required GitHub secret(s):$missing"
+            echo "::error::Set them via Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Run sweep
+        run: |
+          set -euo pipefail
+
+          response=$(curl -s -w "\n%{http_code}" -X POST \
+            "$API_URL/api/cron/sweep-overdue-invoices" \
+            -H "X-Cron-Secret: $CRON_SECRET" \
+            -H "X-CF-Secret: $CF_SECRET" \
+            --max-time 120)
+
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+
+          if [ "$http_code" != "200" ]; then
+            echo "::error::HTTP $http_code"
+            echo "$body" | head -c 800
+            exit 1
+          fi
+
+          scanned=$(echo "$body" | jq '.scanned // 0')
+          updated=$(echo "$body" | jq '.updated // 0')
+          as_of=$(echo "$body"   | jq -r '.as_of // "?"')
+          echo "Sweep complete — scanned=$scanned promoted=$updated as_of=$as_of"

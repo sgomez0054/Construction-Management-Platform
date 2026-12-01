@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.example.com https://YOUR_SUPABASE_PROJECT_REF.supabase.co; object-src 'none'; base-uri 'none';">
+  <link rel="icon" type="image/png" href="/logo.png?v=4">
+  <link rel="apple-touch-icon" href="/logo.png?v=4">
+  <!-- PWA install / standalone-mode meta — keeps the home-screen entry
+       branded and consistent with the dashboard surface. -->
+  <meta name="theme-color" content="#2B4C7E">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Construction Platform">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Construction Platform — Sign In</title>
+  <!-- ── Boot instrumentation (cross-page) ──────────────────────────────────
+       Stamps a timeline into sessionStorage so the login → dashboard boot
+       path can be measured end-to-end. dashboard.html reads it back, adds
+       its own marks, and prints a console.table summary when the loading
+       bar disappears. Keep this script FIRST in <head> — every mark is
+       relative to it. Toggle off by setting window._btMarkLog = false. -->
+  <script>
+  (function() {
+    window._btMarkLog = true;
+    window._btMark = function(name, extra) {
+      try {
+        try { performance.mark('cmp.' + name); } catch (_e) {}
+        var entry = {
+          name: name,
+          epoch: Date.now(),
+          perfNow: Math.round(performance.now() * 10) / 10,
+          page: (location.pathname.split('/').pop() || 'index').replace(/\.html$/, '')
+        };
+        if (extra && typeof extra === 'object') {
+          for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) entry[k] = extra[k];
+        }
+        var raw = sessionStorage.getItem('cmp_boot_timeline') || '[]';
+        var arr = JSON.parse(raw);
+        // Reset the timeline on a fresh login submit so a previous run's
+        // marks don't bleed into the next measurement.
+        if (name === 'login.submit_clicked') arr = [];
+        arr.push(entry);
+        if (arr.length > 120) arr = arr.slice(-120);
+        sessionStorage.setItem('cmp_boot_timeline', JSON.stringify(arr));
+        if (window._btMarkLog) {
+          var label = extra ? (' ' + JSON.stringify(extra)) : '';
+          console.log('[boot]', entry.page + ':' + name, '@', entry.perfNow, 'ms' + label);
+        }
+      } catch (_e) { /* never break boot */ }
+    };
+    window._btMark('login.parse_start');
+  })();
+  </script>
+  <!-- Supabase Auth JS (loaded from CDN; works on file:// and any host) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <!-- Design-system fonts — matches dashboard.html's stack so first-touch
+       brand voice is consistent.  Previously login was system-sans only,
+       which signaled "Monday.com template" before the user ever saw the
+       actual product. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Inter+Tight:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      --blue:       #2B4C7E;
+      --blue-dark:  #1F3A62;
+      --signal:     #2B4C7E;
+      --paper-0:    #FBFAF7;
+      --paper-1:    #FFFFFF;
+      --paper-2:    #F4F2EC;
+      --paper-3:    #ECEAE2;
+      --bg:         var(--paper-0);
+      --bg2:        var(--paper-2);
+      --white:      var(--paper-1);
+      --ink-12:     #15140F;
+      --ink-11:     #2B2926;
+      --ink-9:      #5C5953;
+      --ink-7:      #6E6B65;
+      --ink-2:      #E8E5DB;
+      --ink-3:      #DDD9CF;
+      --text:       var(--ink-12);
+      --text2:      var(--ink-9);
+      --text3:      var(--ink-7);
+      --border:     var(--ink-2);
+      --border2:    var(--ink-3);
+      --red:        #A23E2C;
+      --green:      #3F7D4E;
+      --radius-sm:  6px;
+      --radius-md:  10px;
+      --radius-lg:  14px;
+      --font-display: 'Newsreader', 'Source Serif 4', ui-serif, Georgia, serif;
+      --font-text:    'Inter Tight', 'Inter', ui-sans-serif, system-ui, sans-serif;
+      --shadow-md:  0 4px 12px rgba(15,14,11,.07), 0 1px 3px rgba(15,14,11,.04);
+      --shadow-lg:  0 12px 32px -12px rgba(15,14,11,.16), 0 0 0 1px var(--ink-2);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-text);
+      overflow: hidden;
+      color: var(--text);
+    }
+
+    /* Subtle ambient backdrop on white */
+    .bg-gradient {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(0,115,234,.05) 0%, transparent 70%),
+                  radial-gradient(ellipse 60% 40% at 80% 90%, rgba(0,115,234,.04) 0%, transparent 60%),
+                  #ffffff;
+      z-index: 0;
+    }
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(15,17,23,.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15,17,23,.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      z-index: 0;
+    }
+
+    /* Card */
+    .card-wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      padding: 16px;
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    .logo-mark {
+      width: 38px;
+      height: 38px;
+      object-fit: contain;
+      display: block;
+    }
+    .logo-name {
+      font-size: 22px;
+      font-weight: 800;
+      color: #0f1117;
+      letter-spacing: -0.5px;
+    }
+    .logo-name span { color: var(--blue); }
+
+    .card {
+      background: var(--paper-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 32px;
+      box-shadow: var(--shadow-md);
+    }
+
+    /* Tab toggle */
+    .tabs {
+      display: flex;
+      background: #f3f4f6;
+      border-radius: 8px;
+      padding: 3px;
+      margin-bottom: 28px;
+    }
+    .tab {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      background: none;
+      color: #6b7280;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .15s;
+      font-family: inherit;
+    }
+    .tab.active {
+      background: var(--blue);
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(0,115,234,.25);
+    }
+    .card-title {
+      font-family: var(--font-display);
+      font-size: 26px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .card-sub {
+      font-size: 13px;
+      color: var(--text2);
+      margin-bottom: 24px;
+    }
+
+    /* Form */
+    .field { margin-bottom: 16px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #4b5563;
+      margin-bottom: 6px;
+      letter-spacing: 0;
+    }
+    .field input {
+      width: 100%;
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 16px;   /* 16px+ prevents iOS Safari auto-zoom on focus */
+      color: #111827;
+      font-family: inherit;
+      outline: none;
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .field input::placeholder { color: #9ca3af; }
+    .field input:focus {
+      border-color: var(--blue);
+      background: #f7fbff;
+      box-shadow: 0 0 0 3px rgba(0,115,234,.12);
+    }
+    .field input.error { border-color: #e2445c; }
+
+    .field-row { display: flex; gap: 12px; }
+    .field-row .field { flex: 1; }
+
+    /* Error message */
+    .field-err {
+      font-size: 11px;
+      color: #c62b3f;
+      margin-top: 4px;
+      display: none;
+    }
+    .field-err.show { display: block; }
+
+    /* Remember + forgot row */
+    .form-extras {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .remember-wrap {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+    }
+    .remember-wrap input[type=checkbox] {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--blue);
+      cursor: pointer;
+    }
+    .remember-label {
+      font-size: 12px;
+      color: #4b5563;
+    }
+
+    /* Submit button */
+    .btn-submit {
+      width: 100%;
+      padding: 12px;
+      background: var(--blue);
+      border: none;
+      border-radius: 8px;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .15s, transform .1s, box-shadow .15s;
+      letter-spacing: 0.02em;
+    }
+    .btn-submit:hover { background: var(--blue-dark); box-shadow: 0 4px 16px rgba(0,115,234,.3); }
+    .btn-submit:active { transform: scale(.98); }
+    .btn-submit:disabled { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; transform: none; box-shadow: none; }
+
+    /* OAuth: "or" divider between password form and social buttons */
+    .oauth-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+      color: #9ca3af;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+    .oauth-divider::before,
+    .oauth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #e5e7eb;
+    }
+
+    /* Google sign-in button — follows Google's brand guidelines */
+    .btn-google {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 11px 14px;
+      background: #fff;
+      color: #1f1f1f;
+      border: 1px solid #dadce0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background .15s, box-shadow .15s, border-color .15s;
+    }
+    .btn-google:hover { background: #f8f9fa; border-color: #c6c9ce; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+    .btn-google:active { background: #f1f3f4; }
+    .btn-google:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-google svg { width: 18px; height: 18px; flex-shrink: 0; }
+
+    /* Global error banner */
+    .err-banner {
+      background: #fff1f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #b91c1c;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .err-banner.show { display: block; }
+
+    /* Success banner */
+    .ok-banner {
+      background: #ecfdf5;
+      border: 1px solid #a7f3d0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #047857;
+      margin-bottom: 18px;
+      display: none;
+    }
+    .ok-banner.show { display: block; }
+
+    /* Footer note */
+    .card-footer {
+      text-align: center;
+      margin-top: 20px;
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    /* Legal links row — sits below the footer tagline, policies always reachable */
+    .legal-links {
+      text-align: center;
+      margin-top: 10px;
+      font-size: 11px;
+      color: #9ca3af;
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .legal-links a {
+      color: #6b7280;
+      text-decoration: none;
+      transition: color .15s;
+    }
+    .legal-links a:hover { color: var(--blue); }
+
+    /* Password strength bar */
+    .pw-strength-wrap { margin-top: 6px; height: 3px; background: #f3f4f6; border-radius: 2px; overflow: hidden; }
+    .pw-strength-bar  { height: 100%; width: 0; border-radius: 2px; transition: width .2s, background .2s; }
+
+    /* Password rule checklist */
+    .pw-rules { display:grid; grid-template-columns:1fr 1fr; gap:4px 12px; margin-top:8px; font-size:11px; color:#6b7280; }
+    .pw-rules .rule { display:flex; align-items:center; gap:5px; transition:color .15s; }
+    .pw-rules .rule .check { display:inline-block; width:12px; height:12px; flex-shrink:0; opacity:.4; transition:opacity .15s; }
+    .pw-rules .rule.ok { color: #047857; }
+    .pw-rules .rule.ok .check { opacity:1; }
+
+    /* Password toggle wrapper */
+    .pw-wrap { position: relative; }
+    .pw-wrap input { padding-right: 42px; }
+    .pw-toggle {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      color: #9ca3af;
+      display: flex;
+      align-items: center;
+      transition: color .15s;
+    }
+    .pw-toggle:hover { color: #4b5563; }
+    .pw-toggle svg { width: 18px; height: 18px; }
+
+    /* Forgot password link */
+    .forgot-link {
+      font-size: 12px;
+      color: var(--blue);
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      padding: 0;
+      text-decoration: none;
+    }
+    .forgot-link:hover { text-decoration: underline; }
+
+    /* Reset password panel */
+    #formReset .card-sub { margin-bottom: 20px; }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: #6b7280;
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      padding: 0;
+      margin-bottom: 20px;
+    }
+    .back-link:hover { color: var(--blue); }
+
+    /* Loading spinner on button */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    /* Supabase config notice */
+    .setup-notice {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 12px;
+      color: #92400e;
+      margin-bottom: 18px;
+      display: none;
+      line-height: 1.5;
+    }
+    .setup-notice.show { display: block; }
+    .setup-notice code {
+      background: rgba(146,64,14,.08);
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 11px;
+    }
+    .mode-badge {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      margin-bottom: 6px;
+    }
+    .mode-local   { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+
+    /* Invite acceptance card */
+    #inviteCard {
+      position: relative;
+      z-index: 1;
+      background: #ffffff;
+      border: 1px solid #cfe3ff;
+      border-radius: 16px;
+      padding: 28px 24px;
+      max-width: 440px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 8px 32px rgba(15,17,23,.06), 0 1px 2px rgba(15,17,23,.04);
+    }
+    .invite-org-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #111827;
+      margin-bottom: 6px;
+    }
+    .invite-email {
+      font-size: 13px;
+      color: #6b7280;
+      margin-bottom: 20px;
+    }
+    .invite-msg {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 12px;
+      min-height: 16px;
+    }
+    /* Language toggle */
+    .lang-toggle {
+      position: fixed; top: 16px; right: 16px; z-index: 10;
+      display: flex; gap: 2px; background: #ffffff;
+      border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px;
+      box-shadow: 0 1px 2px rgba(15,17,23,.04);
+    }
+    .lang-toggle button {
+      background: transparent; border: 0; color: #6b7280;
+      font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 4px;
+      cursor: pointer; letter-spacing: .5px; transition: background .15s, color .15s;
+    }
+    .lang-toggle button:hover { color: #111827; }
+    .lang-toggle button.active { background: var(--blue); color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="bg-gradient"></div>
+  <div class="bg-grid"></div>
+
+  <div class="lang-toggle" id="langToggle">
+    <button type="button" data-lang="en" onclick="setLang('en')">EN</button>
+    <button type="button" data-lang="es" onclick="setLang('es')">ES</button>
+  </div>
+
+  <!-- Invite acceptance card — shown when ?invite_token= is in the URL -->
+  <div id="inviteCard" style="display:none">
+    <div class="logo-row" style="justify-content:center;margin-bottom:20px;">
+      <img class="logo-mark" src="logo.png?v=4" alt="Construction Platform">
+      <div class="logo-name">Site<span>traq</span></div>
+    </div>
+    <div style="font-size:22px;margin-bottom:10px;">🤝</div>
+    <div class="invite-org-name" id="inviteOrgName" data-i18n="invite_default_title">You've been invited</div>
+    <div class="invite-email" id="inviteEmailEl"></div>
+    <div style="font-size:13px;color:rgba(255,255,255,.6);margin-bottom:22px;line-height:1.6;" data-i18n="invite_sub">Sign in or create an account to join the team.</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <button class="btn-submit" style="background:var(--blue);" id="btnInviteSignIn" onclick="showInviteAuth('signin')" data-i18n="signin">Sign In</button>
+      <button class="btn-submit" style="background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.2);" id="btnInviteSignUp" onclick="showInviteAuth('signup')" data-i18n="create_account">Create Account</button>
+    </div>
+    <div class="invite-msg" id="inviteMsg"></div>
+  </div>
+
+  <div class="card-wrap" id="mainCardWrap">
+    <!-- Logo -->
+    <div class="logo-row">
+      <img class="logo-mark" src="logo.png?v=4" alt="Construction Platform">
+      <div class="logo-name">Site<span>traq</span></div>
+    </div>
+
+    <div class="card">
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" id="tabSignIn" onclick="showTab('signin')" data-i18n="signin">Sign In</button>
+        <button class="tab" id="tabSignUp" onclick="showTab('signup')" data-i18n="create_account">Create Account</button>
+      </div>
+
+      <!-- Supabase config notice (shown when keys not set) -->
+      <div class="setup-notice" id="setupNotice"></div>
+
+      <!-- Error / Success banners -->
+      <div class="err-banner" id="errBanner"></div>
+      <div class="ok-banner"  id="okBanner"></div>
+
+      <!-- ── SIGN IN FORM ── -->
+      <div id="formSignIn">
+        <div class="card-title" data-i18n="signin_title">Welcome back</div>
+        <div class="card-sub" data-i18n="signin_sub">Sign in to your Construction Platform workspace</div>
+
+        <div class="field">
+          <label data-i18n="email">Email</label>
+          <input type="email" id="siEmail" placeholder="you@company.com" autocomplete="email" data-i18n-ph="email_ph">
+          <div class="field-err" id="siEmailErr"></div>
+        </div>
+        <div class="field">
+          <label data-i18n="password">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="siPw" placeholder="••••••••" autocomplete="current-password">
+            <button type="button" class="pw-toggle" onclick="togglePw('siPw',this)" tabindex="-1" aria-label="Show password" data-i18n-aria="show_pw">
+              <svg id="siPwIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="field-err" id="siPwErr"></div>
+        </div>
+
+        <div class="form-extras">
+          <label class="remember-wrap">
+            <input type="checkbox" id="siRemember">
+            <span class="remember-label" data-i18n="remember_me">Keep me signed in</span>
+          </label>
+          <button class="forgot-link" onclick="showTab('reset')" data-i18n="forgot_pw">Forgot password?</button>
+        </div>
+
+        <button class="btn-submit" id="btnSignIn" onclick="doSignIn()" data-i18n="signin">Sign In</button>
+
+        <div class="oauth-divider"><span data-i18n="or">or</span></div>
+
+        <button type="button" class="btn-google" id="btnGoogleSignIn" onclick="doGoogleAuth()">
+          <svg viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.17-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.71v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.61z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.97 10.71A5.41 5.41 0 0 1 3.68 9c0-.59.1-1.17.29-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l3.01-2.33z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.96L3.97 7.3C4.68 5.16 6.66 3.58 9 3.58z"/>
+          </svg>
+          <span data-i18n="continue_with_google">Continue with Google</span>
+        </button>
+      </div>
+
+      <!-- ── SIGN UP FORM ── -->
+      <div id="formSignUp" style="display:none">
+        <div class="card-title" data-i18n="signup_title">Create your account</div>
+        <div class="card-sub" data-i18n="signup_sub">Set up your Construction Platform workspace in seconds</div>
+
+        <div class="field-row">
+          <div class="field">
+            <label data-i18n="first_name">First Name</label>
+            <input type="text" id="suFirst" placeholder="John" autocomplete="given-name" data-i18n-ph="first_name_ph">
+            <div class="field-err" id="suFirstErr"></div>
+          </div>
+          <div class="field">
+            <label data-i18n="last_name">Last Name</label>
+            <input type="text" id="suLast" placeholder="Smith" autocomplete="family-name" data-i18n-ph="last_name_ph">
+            <div class="field-err" id="suLastErr"></div>
+          </div>
+        </div>
+        <div class="field">
+          <label data-i18n="email">Email</label>
+          <input type="email" id="suEmail" placeholder="you@company.com" autocomplete="email" data-i18n-ph="email_ph">
+          <div class="field-err" id="suEmailErr"></div>
+        </div>
+        <div class="field">
+          <label data-i18n="password">Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="suPw" placeholder="At least 8 characters" autocomplete="new-password" oninput="checkStrength(this.value)" data-i18n-ph="pw_ph">
+            <button type="button" class="pw-toggle" onclick="togglePw('suPw',this)" tabindex="-1" aria-label="Show password" data-i18n-aria="show_pw">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="pw-strength-wrap"><div class="pw-strength-bar" id="pwStrBar"></div></div>
+          <div class="pw-rules" id="suPwRules">
+            <div class="rule" data-rule="len"><span class="check">✓</span><span data-i18n="rule_len">At least 8 characters</span></div>
+            <div class="rule" data-rule="upper"><span class="check">✓</span><span data-i18n="rule_upper">One uppercase letter</span></div>
+            <div class="rule" data-rule="num"><span class="check">✓</span><span data-i18n="rule_num">One number</span></div>
+            <div class="rule" data-rule="sym"><span class="check">✓</span><span data-i18n="rule_sym">One special character</span></div>
+          </div>
+          <div class="field-err" id="suPwErr"></div>
+        </div>
+        <div class="field" style="margin-bottom:20px">
+          <label data-i18n="confirm_password">Confirm Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="suPwConf" placeholder="••••••••" autocomplete="new-password">
+            <button type="button" class="pw-toggle" onclick="togglePw('suPwConf',this)" tabindex="-1" aria-label="Show password" data-i18n-aria="show_pw">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="field-err" id="suPwConfErr"></div>
+        </div>
+
+        <button class="btn-submit" id="btnSignUp" onclick="doSignUp()" data-i18n="create_account">Create Account</button>
+
+        <div class="oauth-divider"><span data-i18n="or">or</span></div>
+
+        <button type="button" class="btn-google" id="btnGoogleSignUp" onclick="doGoogleAuth()">
+          <svg viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.17-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.71v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.61z"/>
+            <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18z"/>
+            <path fill="#FBBC05" d="M3.97 10.71A5.41 5.41 0 0 1 3.68 9c0-.59.1-1.17.29-1.71V4.96H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.04l3.01-2.33z"/>
+            <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 9 0 9 9 0 0 0 .96 4.96L3.97 7.3C4.68 5.16 6.66 3.58 9 3.58z"/>
+          </svg>
+          <span data-i18n="continue_with_google">Continue with Google</span>
+        </button>
+      </div>
+
+      <!-- ── RESET PASSWORD FORM ── -->
+      <div id="formReset" style="display:none">
+        <button class="back-link" onclick="showTab('signin')" data-i18n="back_to_signin">&#8592; Back to Sign In</button>
+        <div class="card-title" data-i18n="reset_title">Reset your password</div>
+        <div class="card-sub" data-i18n="reset_sub">Enter your email and we'll send you a reset link.</div>
+
+        <div class="field">
+          <label data-i18n="email">Email</label>
+          <input type="email" id="rstEmail" placeholder="you@company.com" autocomplete="email" data-i18n-ph="email_ph">
+          <div class="field-err" id="rstEmailErr"></div>
+        </div>
+
+        <button class="btn-submit" id="btnReset" onclick="doReset()" data-i18n="send_reset">Send Reset Link</button>
+      </div>
+
+      <!-- ── SET NEW PASSWORD FORM (shown after clicking reset email link) ── -->
+      <div id="formSetPassword" style="display:none">
+        <div class="card-title" data-i18n="setpw_title">Set new password</div>
+        <div class="card-sub" data-i18n="setpw_sub">Choose a strong password for your account.</div>
+
+        <div class="field">
+          <label data-i18n="new_password">New Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="spPw" placeholder="At least 8 characters" autocomplete="new-password" oninput="checkStrength(this.value,'spPwStrBar')" data-i18n-ph="pw_ph">
+            <button type="button" class="pw-toggle" onclick="togglePw('spPw',this)" tabindex="-1" aria-label="Show password" data-i18n-aria="show_pw">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="pw-strength-wrap"><div class="pw-strength-bar" id="spPwStrBar"></div></div>
+          <div class="pw-rules" id="spPwRules">
+            <div class="rule" data-rule="len"><span class="check">✓</span><span data-i18n="rule_len">At least 8 characters</span></div>
+            <div class="rule" data-rule="upper"><span class="check">✓</span><span data-i18n="rule_upper">One uppercase letter</span></div>
+            <div class="rule" data-rule="num"><span class="check">✓</span><span data-i18n="rule_num">One number</span></div>
+            <div class="rule" data-rule="sym"><span class="check">✓</span><span data-i18n="rule_sym">One special character</span></div>
+          </div>
+          <div class="field-err" id="spPwErr"></div>
+        </div>
+        <div class="field" style="margin-bottom:20px">
+          <label data-i18n="confirm_password">Confirm Password</label>
+          <div class="pw-wrap">
+            <input type="password" id="spPwConf" placeholder="••••••••" autocomplete="new-password">
+            <button type="button" class="pw-toggle" onclick="togglePw('spPwConf',this)" tabindex="-1" aria-label="Show password" data-i18n-aria="show_pw">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="field-err" id="spPwConfErr"></div>
+        </div>
+
+        <button class="btn-submit" id="btnSetPassword" onclick="doSetPassword()" data-i18n="set_new_pw">Set New Password</button>
+      </div>
+    </div>
+
+    <div class="card-footer" data-i18n="footer">
+      Construction Platform &mdash; Manage jobs, quotes, and invoices from any device.
+    </div>
+    <div class="legal-links">
+      <a href="/terms.html" data-i18n="legal_tos">Terms of Service</a>
+      <span>&middot;</span>
+      <a href="/privacy.html" data-i18n="legal_privacy">Privacy Policy</a>
+    </div>
+  </div><!-- end #mainCardWrap -->
+
+<script>
+(function migrateLegacyKeys() {
+  if (localStorage.getItem('cmp_migration_done')) return;
+  var prefix = 'legacy_';
+  Object.keys(localStorage).forEach(function(k) {
+    if (k.indexOf(prefix) === 0) {
+      localStorage.setItem('cmp_' + k.slice(prefix.length), localStorage.getItem(k));
+      localStorage.removeItem(k);
+    }
+  });
+  var ss = sessionStorage.getItem('legacy_session');
+  if (ss) { sessionStorage.setItem('cmp_session', ss); sessionStorage.removeItem('legacy_session'); }
+  localStorage.setItem('cmp_migration_done', '1');
+})();
+
+// ─── i18n (EN/ES) ─────────────────────────────────────────────────────────────
+var LANG_KEY = 'cmp_lang';
+var I18N = {
+  en: {
+    signin: 'Sign In', create_account: 'Create Account',
+    signin_title: 'Welcome back', signin_sub: 'Sign in to your Construction Platform workspace',
+    signup_title: 'Create your account', signup_sub: 'Set up your Construction Platform workspace in seconds',
+    reset_title: 'Reset your password', reset_sub: "Enter your email and we'll send you a reset link.",
+    setpw_title: 'Set new password', setpw_sub: 'Choose a strong password for your account.',
+    email: 'Email', password: 'Password', new_password: 'New Password', confirm_password: 'Confirm Password',
+    first_name: 'First Name', last_name: 'Last Name',
+    email_ph: 'you@company.com', first_name_ph: 'John', last_name_ph: 'Smith', pw_ph: 'At least 8 characters',
+    remember_me: 'Keep me signed in', forgot_pw: 'Forgot password?', back_to_signin: '← Back to Sign In',
+    send_reset: 'Send Reset Link', set_new_pw: 'Set New Password',
+    show_pw: 'Show password', hide_pw: 'Hide password',
+    rule_len: 'At least 8 characters', rule_upper: 'One uppercase letter', rule_num: 'One number', rule_sym: 'One special character',
+    invite_default_title: "You've been invited", invite_sub: 'Sign in or create an account to join the team.',
+    invite_joined: "You've been invited to join", invited_as: 'Invited as:',
+    invite_already: 'This invite has already been', invite_load_err: 'Could not load invite details. The link may have expired.',
+    invite_accepting: 'Accepting invite — sign in or create an account with:',
+    footer: 'Construction Platform — Manage jobs, quotes, and invoices from any device.',
+    legal_tos: 'Terms of Service', legal_privacy: 'Privacy Policy',
+    auth_unavailable_badge: 'AUTH UNAVAILABLE',
+    auth_unavailable_msg: 'Could not reach Supabase. Check your internet connection or verify <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> at the top of this file.',
+    err_email_req: 'Email is required.', err_pw_req: 'Password is required.',
+    err_first_req: 'First name is required.', err_last_req: 'Last name is required.',
+    err_email_valid: 'A valid email is required.',
+    err_pw_len: 'Password must be at least 8 characters.',
+    err_pw_upper: 'Password must contain at least one uppercase letter.',
+    err_pw_num: 'Password must contain at least one number.',
+    err_pw_sym: 'Password must contain at least one special character (!@#$%^&* etc.).',
+    err_pw_match: 'Passwords do not match.', err_email_pls: 'Please enter a valid email address.',
+    err_bad_login: 'Incorrect email or password. Please try again.',
+    err_no_account: 'No account found with that email address. Please check your email or sign up for a new account.',
+    err_create: 'Could not create account — please try again.',
+    err_google_failed: 'Could not start Google sign-in. Please try again.',
+    or: 'or', continue_with_google: 'Continue with Google',
+    msg_signing_in: 'Signing you in…',
+    msg_account_confirm: 'Account created! Check your email to confirm your address, then sign in.',
+    msg_account_dashboard: 'Account created! Taking you to your dashboard…',
+    msg_account_signin: 'Account created! Sign in with your new credentials to continue.',
+    msg_reset_sent: 'Reset link sent! Check your email inbox (and spam folder) for a link to reset your password.',
+    msg_pw_updated: 'Password updated! Taking you to your dashboard…',
+    msg_session_kept: "Your session ended. Sign in again — your unsaved changes are still on this device.",
+    btn_checking: 'Checking…', btn_saving: 'Saving…'
+  },
+  es: {
+    signin: 'Iniciar Sesión', create_account: 'Crear Cuenta',
+    signin_title: 'Bienvenido de nuevo', signin_sub: 'Inicia sesión en tu espacio de Construction Platform',
+    signup_title: 'Crea tu cuenta', signup_sub: 'Configura tu espacio de Construction Platform en segundos',
+    reset_title: 'Restablece tu contraseña', reset_sub: 'Ingresa tu correo y te enviaremos un enlace de restablecimiento.',
+    setpw_title: 'Establecer nueva contraseña', setpw_sub: 'Elige una contraseña segura para tu cuenta.',
+    email: 'Correo electrónico', password: 'Contraseña', new_password: 'Nueva contraseña', confirm_password: 'Confirmar contraseña',
+    first_name: 'Nombre', last_name: 'Apellido',
+    email_ph: 'tu@empresa.com', first_name_ph: 'Juan', last_name_ph: 'García', pw_ph: 'Al menos 8 caracteres',
+    remember_me: 'Mantenerme conectado', forgot_pw: '¿Olvidaste tu contraseña?', back_to_signin: '← Volver a Iniciar Sesión',
+    send_reset: 'Enviar Enlace', set_new_pw: 'Establecer Nueva Contraseña',
+    show_pw: 'Mostrar contraseña', hide_pw: 'Ocultar contraseña',
+    rule_len: 'Al menos 8 caracteres', rule_upper: 'Una letra mayúscula', rule_num: 'Un número', rule_sym: 'Un carácter especial',
+    invite_default_title: 'Has sido invitado', invite_sub: 'Inicia sesión o crea una cuenta para unirte al equipo.',
+    invite_joined: 'Has sido invitado a unirte a', invited_as: 'Invitado como:',
+    invite_already: 'Esta invitación ya ha sido', invite_load_err: 'No se pudieron cargar los detalles. El enlace puede haber expirado.',
+    invite_accepting: 'Aceptando invitación — inicia sesión o crea una cuenta con:',
+    footer: 'Construction Platform — Gestiona trabajos, cotizaciones y facturas desde cualquier dispositivo.',
+    legal_tos: 'Términos del Servicio', legal_privacy: 'Política de Privacidad',
+    auth_unavailable_badge: 'AUTENTICACIÓN NO DISPONIBLE',
+    auth_unavailable_msg: 'No se pudo conectar con Supabase. Verifica tu conexión a internet o las variables <code>SUPABASE_URL</code> y <code>SUPABASE_ANON_KEY</code>.',
+    err_email_req: 'El correo es obligatorio.', err_pw_req: 'La contraseña es obligatoria.',
+    err_first_req: 'El nombre es obligatorio.', err_last_req: 'El apellido es obligatorio.',
+    err_email_valid: 'Se requiere un correo válido.',
+    err_pw_len: 'La contraseña debe tener al menos 8 caracteres.',
+    err_pw_upper: 'La contraseña debe contener al menos una mayúscula.',
+    err_pw_num: 'La contraseña debe contener al menos un número.',
+    err_pw_sym: 'La contraseña debe contener al menos un carácter especial (!@#$%^&* etc.).',
+    err_pw_match: 'Las contraseñas no coinciden.', err_email_pls: 'Ingresa un correo válido.',
+    err_bad_login: 'Correo o contraseña incorrectos. Inténtalo de nuevo.',
+    err_no_account: 'No se encontró ninguna cuenta con ese correo. Verifica tu correo o crea una cuenta nueva.',
+    err_create: 'No se pudo crear la cuenta — inténtalo de nuevo.',
+    err_google_failed: 'No se pudo iniciar sesión con Google. Inténtalo de nuevo.',
+    or: 'o', continue_with_google: 'Continuar con Google',
+    msg_signing_in: 'Iniciando sesión…',
+    msg_account_confirm: '¡Cuenta creada! Revisa tu correo para confirmar tu dirección y luego inicia sesión.',
+    msg_account_dashboard: '¡Cuenta creada! Llevándote a tu panel…',
+    msg_account_signin: '¡Cuenta creada! Inicia sesión con tus nuevas credenciales para continuar.',
+    msg_reset_sent: '¡Enlace enviado! Revisa tu bandeja de entrada (y spam) para restablecer tu contraseña.',
+    msg_pw_updated: '¡Contraseña actualizada! Llevándote a tu panel…',
+    msg_session_kept: 'Tu sesión terminó. Inicia sesión de nuevo — tus cambios sin guardar siguen en este dispositivo.',
+    btn_checking: 'Verificando…', btn_saving: 'Guardando…'
+  }
+};
+var LANG = (function(){
+  try {
+    var saved = localStorage.getItem(LANG_KEY);
+    if (saved === 'en' || saved === 'es') return saved;
+  } catch(e) {}
+  var nav = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
+  return nav.indexOf('es') === 0 ? 'es' : 'en';
+})();
+function t(key) {
+  return (I18N[LANG] && I18N[LANG][key]) || (I18N.en && I18N.en[key]) || key;
+}
+function applyI18n() {
+  document.documentElement.lang = LANG;
+  document.title = LANG === 'es' ? 'Construction Platform — Iniciar Sesión' : 'Construction Platform — Sign In';
+  document.querySelectorAll('[data-i18n]').forEach(function(el){
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+  document.querySelectorAll('[data-i18n-ph]').forEach(function(el){
+    el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));
+  });
+  document.querySelectorAll('[data-i18n-aria]').forEach(function(el){
+    el.setAttribute('aria-label', t(el.getAttribute('data-i18n-aria')));
+  });
+  document.querySelectorAll('#langToggle button').forEach(function(b){
+    b.classList.toggle('active', b.getAttribute('data-lang') === LANG);
+  });
+}
+function setLang(lang) {
+  if (lang !== 'en' && lang !== 'es') return;
+  LANG = lang;
+  try { localStorage.setItem(LANG_KEY, lang); } catch(e) {}
+  applyI18n();
+}
+
+
+var SUPABASE_URL      = 'https://YOUR_SUPABASE_PROJECT_REF.supabase.co';
+var SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+var API_URL = 'https://api.example.com';
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+var SESSION_KEY  = 'cmp_session';
+var _supabase    = null;
+var _inviteToken = null;  // set if ?invite_token= is in the URL
+
+// ── Return-URL helper ────────────────────────────────────────────────────────
+// dashboard.html appends ?next=<encoded-path> when redirecting unauthenticated
+// users here, so we can land them back on the exact deep-link they requested
+// (e.g. consent modal links → dashboard.html?previewPolicies=1#stg-s-privacy).
+// We only honor relative paths that resolve to dashboard.html, to prevent open
+// redirects to attacker-controlled hosts.
+function _postLoginTarget(defaultPath) {
+  var fallback = defaultPath || 'dashboard.html';
+  try {
+    var raw = new URLSearchParams(window.location.search).get('next');
+    if (!raw) return fallback;
+    var decoded = decodeURIComponent(raw);
+    // Strip leading slashes and require the path to point at dashboard.html
+    var stripped = decoded.replace(/^\/+/, '');
+    if (stripped.indexOf('dashboard.html') !== 0) return fallback;
+    // Block protocol-relative or absolute URLs
+    if (decoded.indexOf('//') !== -1) return fallback;
+    return stripped;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+// ── Backend warm-up ──────────────────────────────────────────────────────────
+// Railway scales the API dyno down after ~15 min idle, and the first request
+// after a cold start takes 5–10s while the container boots. We fire a cheap
+// unauthenticated /health hit the moment the login page loads — by the time
+// the user has typed credentials and submitted, the dyno is hot. keepalive
+// lets the request continue in the background even if the user submits and
+// triggers the redirect before /health resolves.
+try {
+  fetch(API_URL + '/health', { method: 'GET', keepalive: true, cache: 'no-store' }).catch(function(){});
+} catch (_e) { /* warm-up is best-effort */ }
+
+var PREFETCH_KEY = 'cmp_boot_prefetch_v1';
+
+// Promise that resolves when the boot prefetch has either landed and been
+// written to sessionStorage, or settled in some other terminal state. The
+// redirect helpers below await this (with a cap) so the dashboard always
+// boots against a populated cache — that's what eliminates the duplicate
+// network calls that previously turned this into a regression. Initialized
+// to an already-resolved promise so redirect helpers work even when no
+// prefetch was kicked off (e.g. failed auth flows).
+var _prefetchPromise = Promise.resolve();
+
+function _prefetchBoot(userId, accessToken) {
+  if (!API_URL || !accessToken || !userId) {
+    _prefetchPromise = Promise.resolve();
+    return _prefetchPromise;
+  }
+  try { window._btMark && window._btMark('login.prefetch_started'); } catch(_e){}
+  function _get(path) {
+    // No `keepalive: true` here: we wait for the prefetch to land before
+    // navigating, so the request never needs to outlive the page. Keepalive
+    // also costs us — when the .then() can't run (page is gone), the
+    // response is wasted server time that competes with the dashboard's
+    // own requests on the dyno.
+    return fetch(API_URL + path, {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + accessToken, 'Accept': 'application/json' },
+      cache: 'no-store',
+    }).then(function(r) { return r.ok ? r.json() : null; }).catch(function(){ return null; });
+  }
+  // Fire all 6 critical-wave endpoints in parallel. Same set the dashboard
+  // would otherwise hit on boot, so a complete prefetch means zero round
+  // trips before first paint.
+  _prefetchPromise = Promise.allSettled([
+    _get('/api/bootstrap'),
+    _get('/api/requests'),
+    _get('/api/invoices'),
+    _get('/api/jobs'),
+    _get('/api/quotes'),
+    _get('/api/clients'),
+  ]).then(function(settled) {
+    var v = settled.map(function(s){ return s.status === 'fulfilled' ? s.value : null; });
+    var hits = v.map(function(x){ return x ? 1 : 0; }).reduce(function(a,b){return a+b;}, 0);
+    try { window._btMark && window._btMark('login.prefetch_settled', { hits: hits, of: v.length }); } catch(_e){}
+    try {
+      sessionStorage.setItem(PREFETCH_KEY, JSON.stringify({
+        user_id:   userId,
+        ts:        Date.now(),
+        bootstrap: v[0],
+        requests:  v[1],
+        invoices:  v[2],
+        jobs:      v[3],
+        quotes:    v[4],
+        clients:   v[5],
+      }));
+    } catch (_e) { /* quota or disabled storage — dashboard will fetch itself */ }
+  });
+  return _prefetchPromise;
+}
+
+function _redirectAfterPrefetch(target /* , maxWaitMs */) {
+  try { window._btMark && window._btMark('login.redirect_called', { cap_hit: false, immediate: true }); } catch(_e){}
+  window.location.href = target;
+}
+
+(function init() {
+  applyI18n();
+  // ── Invite token detection ────────────────────────────────────────────────
+  var _params = new URLSearchParams(window.location.search);
+  _inviteToken = _params.get('invite_token') || null;
+  // dashboard.html sends the user here with ?reason=expired when the session
+  // ended while work was unsaved; that work was kept on this device.
+  if (_params.get('reason') === 'expired') { try { showOk(t('msg_session_kept')); } catch (e) {} }
+
+  if (_inviteToken) {
+    // Show the invite card instead of the normal sign-in card
+    document.getElementById('mainCardWrap').style.display = 'none';
+    document.getElementById('inviteCard').style.display   = 'block';
+    // Fetch invite info from the public backend endpoint
+    fetch(API_URL + '/api/org/invite/accept?token=' + encodeURIComponent(_inviteToken))
+      .then(function(r) { return r.json(); })
+      .then(function(info) {
+        if (info && info.org_name) {
+          var orgEl = document.getElementById('inviteOrgName');
+          orgEl.textContent = t('invite_joined') + ' ' + info.org_name;
+          orgEl.removeAttribute('data-i18n');
+        }
+        if (info && info.invited_email) {
+          document.getElementById('inviteEmailEl').textContent = t('invited_as') + ' ' + info.invited_email;
+        }
+        if (info && info.invite_status && info.invite_status !== 'pending') {
+          document.getElementById('inviteMsg').textContent = t('invite_already') + ' ' + info.invite_status + '.';
+          document.getElementById('btnInviteSignIn').disabled = true;
+          document.getElementById('btnInviteSignUp').disabled = true;
+        }
+      })
+      .catch(function() {
+        document.getElementById('inviteMsg').textContent = t('invite_load_err');
+        document.getElementById('btnInviteSignIn').disabled = true;
+        document.getElementById('btnInviteSignUp').disabled = true;
+      });
+  }
+
+  if (SUPABASE_URL && SUPABASE_ANON_KEY && typeof supabase !== 'undefined') {
+    _supabase  = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // Handle fresh sign-ins from any source: email confirmation link, OAuth (Google),
+    // or magic link. SIGNED_IN only fires for fresh logins — page reloads with an
+    // existing session fire INITIAL_SESSION instead, so this won't loop on refresh.
+    // Logout clears the Supabase session before navigating away, so SIGNED_IN won't
+    // fire spuriously after logout either.
+    _supabase.auth.onAuthStateChange(function(event, session) {
+      if (event === 'PASSWORD_RECOVERY') {
+        // User clicked the password reset link — show the set-new-password form.
+        // Do NOT redirect to dashboard; wait for the user to submit a new password.
+        showTab('setpassword');
+        return;
+      }
+      if (event === 'SIGNED_IN' && session) {
+        saveCompatSession(session.user, session.access_token, false);
+        if (_inviteToken) {
+          _acceptInviteAndRedirect(session.user.id, session.access_token);
+        } else {
+          _redirectAfterPrefetch(_postLoginTarget());
+        }
+      }
+    });
+  }
+  renderModeNotice();
+  if (!_inviteToken) checkExistingSession();
+})();
+
+// ── Invite acceptance helper ───────────────────────────────────────────────────
+
+function showInviteAuth(tab) {
+  // Transition from the invite card to the normal sign-in/up form
+  document.getElementById('inviteCard').style.display   = 'none';
+  document.getElementById('mainCardWrap').style.display = 'block';
+  // Show context banner and pre-fill email
+  var emailEl = document.getElementById('inviteEmailEl');
+  var email   = emailEl ? emailEl.textContent.replace(t('invited_as'), '').trim() : '';
+  if (email) {
+    var b = document.getElementById('okBanner');
+    b.textContent = t('invite_accepting') + ' ' + email;
+    b.classList.add('show');
+    var siEmail = document.getElementById('siEmail');
+    if (siEmail) siEmail.value = email;
+    var suEmail = document.getElementById('suEmail');
+    if (suEmail) suEmail.value = email;
+  }
+  showTab(tab);
+}
+
+async function doGoogleAuth() {
+  if (!_supabase) return;
+  // Always send Supabase back to login.html, NOT directly to dashboard.html.
+  // dashboard.html's auth gate runs before the Supabase SDK can process the
+  // #access_token fragment, so a direct redirect there bounces back to login
+  // with the token URL-encoded into ?next= (where SIGNED_IN never fires).
+  // login.html inits Supabase, processes the fragment, then _postLoginTarget()
+  // honors any ?next= we forwarded along to deep-link the final destination.
+  var nextPath = new URLSearchParams(location.search).get('next');
+  var redirectUrl = location.origin + '/login.html';
+  var qs = [];
+  if (nextPath) qs.push('next=' + encodeURIComponent(nextPath));
+  if (_inviteToken) qs.push('invite_token=' + encodeURIComponent(_inviteToken));
+  if (qs.length) redirectUrl += '?' + qs.join('&');
+  // Disable both Google buttons while the redirect is pending
+  ['btnGoogleSignIn','btnGoogleSignUp'].forEach(function(id){
+    var b = document.getElementById(id);
+    if (b) b.disabled = true;
+  });
+  var { error } = await _supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: redirectUrl }
+  });
+  if (error) {
+    console.error('Google sign-in failed:', error);
+    ['btnGoogleSignIn','btnGoogleSignUp'].forEach(function(id){
+      var b = document.getElementById(id);
+      if (b) b.disabled = false;
+    });
+    showErr(t('err_google_failed'));
+  }
+  // No code after a successful call runs — the call performs a top-level redirect to accounts.google.com
+}
+
+function renderModeNotice() {
+  // Show a hard error only when Supabase failed to load (CDN blocked, network
+  // down, or keys deleted). Production users never see this; devs running
+  // without keys get a clear "what's broken" message instead of silently
+  // dropping into an insecure offline mode.
+  if (_supabase) return;
+  var el = document.getElementById('setupNotice');
+  el.innerHTML =
+    '<span class="mode-badge mode-local">' + t('auth_unavailable_badge') + '</span><br>' +
+    t('auth_unavailable_msg');
+  el.classList.add('show');
+  // Disable submit buttons so the user can't try to sign in/up against nothing.
+  ['btnSignIn','btnSignUp','btnReset','btnSetPassword'].forEach(function(id){
+    var b = document.getElementById(id);
+    if (b) { b.disabled = true; }
+  });
+}
+
+async function checkExistingSession() {
+  if (!_supabase) return;
+  var raw = sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
+  if (!raw) return;
+  // Refresh the Supabase session to get a fresh access_token
+  var { data: { session } } = await _supabase.auth.getSession();
+  if (session) {
+    saveCompatSession(session.user, session.access_token, !!localStorage.getItem(SESSION_KEY));
+    _redirectAfterPrefetch(_postLoginTarget());
+  }
+}
+
+// ── Compatibility session (dashboard reads this) ───────────────────────────────
+function saveCompatSession(user, accessToken, remember) {
+  var meta = user.user_metadata || {};
+  var name = meta.name || meta.full_name || user.email.split('@')[0];
+  var initials = meta.initials || name.substring(0,2).toUpperCase();
+  var data = JSON.stringify({
+    name: name,
+    email: user.email,
+    initials: initials,
+    access_token: accessToken || '',
+    user_id: user.id || ''
+  });
+  if (remember) {
+    localStorage.setItem(SESSION_KEY, data);
+  } else {
+    sessionStorage.setItem(SESSION_KEY, data);
+  }
+}
+
+// ── UI helpers ────────────────────────────────────────────────────────────────
+function showTab(tab) {
+  clearBanners();
+  document.getElementById('formSignIn').style.display      = tab === 'signin'      ? '' : 'none';
+  document.getElementById('formSignUp').style.display      = tab === 'signup'      ? '' : 'none';
+  document.getElementById('formReset').style.display       = tab === 'reset'       ? '' : 'none';
+  document.getElementById('formSetPassword').style.display = tab === 'setpassword' ? '' : 'none';
+  // Tab bar is hidden on reset and set-password screens
+  document.querySelector('.tabs').style.display = (tab === 'reset' || tab === 'setpassword') ? 'none' : '';
+  document.getElementById('tabSignIn').classList.toggle('active', tab === 'signin');
+  document.getElementById('tabSignUp').classList.toggle('active', tab === 'signup');
+  var focusMap = { signin:'siEmail', signup:'suFirst', reset:'rstEmail', setpassword:'spPw' };
+  var focusId = focusMap[tab];
+  if (focusId) {
+    setTimeout(function(){
+      var el = document.getElementById(focusId);
+      if (el && !el.disabled) { try { el.focus(); } catch(e){} }
+    }, 50);
+  }
+}
+
+function togglePw(inputId, btn) {
+  var inp = document.getElementById(inputId);
+  var show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  // Swap eye icon — open eye when showing, slashed eye when hidden
+  btn.innerHTML = show
+    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:18px;height:18px"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+  btn.setAttribute('aria-label', show ? t('hide_pw') : t('show_pw'));
+}
+function clearBanners() {
+  document.getElementById('errBanner').classList.remove('show');
+  document.getElementById('okBanner').classList.remove('show');
+}
+function showErr(msg) { var b=document.getElementById('errBanner'); b.textContent=msg; b.classList.add('show'); }
+function showOk(msg)  { var b=document.getElementById('okBanner');  b.textContent=msg; b.classList.add('show'); }
+function fieldErr(id, msg) {
+  var el = document.getElementById(id);
+  if (el) { el.textContent = msg; el.classList.toggle('show', !!msg); }
+  var inp = el && el.previousElementSibling;
+  if (inp && inp.tagName === 'INPUT') inp.classList.toggle('error', !!msg);
+}
+function clearFieldErrs() {
+  ['siEmailErr','siPwErr','suFirstErr','suLastErr','suEmailErr','suPwErr','suPwConfErr','rstEmailErr','spPwErr','spPwConfErr'].forEach(function(id){ fieldErr(id,''); });
+  document.querySelectorAll('.field input').forEach(function(inp){ inp.classList.remove('error'); });
+}
+function setLoading(btnId, loading, label) {
+  var btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  btn.innerHTML = loading ? '<span class="spinner"></span> ' + label + '...' : label;
+}
+function checkStrength(val, barId) {
+  barId = barId || 'pwStrBar';
+  var bar = document.getElementById(barId);
+  var checks = {
+    len:   val.length >= 8,
+    upper: /[A-Z]/.test(val),
+    num:   /[0-9]/.test(val),
+    sym:   /[^A-Za-z0-9]/.test(val)
+  };
+  var score = (checks.len?1:0) + (checks.upper?1:0) + (checks.num?1:0) + (checks.sym?1:0);
+  bar.style.width  = ['0%','35%','60%','80%','100%'][score];
+  bar.style.background = ['#e2445c','#e2445c','#fdab3d','#ffee58','#00c875'][score];
+  var rulesId = barId === 'spPwStrBar' ? 'spPwRules' : 'suPwRules';
+  var rulesEl = document.getElementById(rulesId);
+  if (rulesEl) {
+    rulesEl.querySelectorAll('.rule').forEach(function(r){
+      var key = r.getAttribute('data-rule');
+      r.classList.toggle('ok', !!checks[key]);
+    });
+  }
+}
+
+// ── Sign In ───────────────────────────────────────────────────────────────────
+async function doSignIn() {
+  clearBanners(); clearFieldErrs();
+  var email = document.getElementById('siEmail').value.trim().toLowerCase();
+  var pw    = document.getElementById('siPw').value;
+  var ok    = true;
+  if (!email) { fieldErr('siEmailErr', t('err_email_req')); ok = false; }
+  if (!pw)    { fieldErr('siPwErr',    t('err_pw_req'));    ok = false; }
+  if (!ok) return;
+
+  setLoading('btnSignIn', true, t('signin'));
+
+  try { window._btMark && window._btMark('login.submit_clicked'); } catch(_e){}
+  var { data, error } = await _supabase.auth.signInWithPassword({ email, password: pw });
+  try { window._btMark && window._btMark('login.auth_resolved', { ok: !error }); } catch(_e){}
+  if (error) {
+    showErr(error.message === 'Invalid login credentials'
+      ? t('err_bad_login')
+      : error.message);
+    setLoading('btnSignIn', false, t('signin'));
+    return;
+  }
+  var remember = document.getElementById('siRemember').checked;
+  saveCompatSession(data.user, data.session.access_token, remember);
+  showOk(t('msg_signing_in'));
+  // Wait for the boot prefetch to land (capped at 2.5s) — dashboard.html
+  // boots against a populated sessionStorage cache and skips its critical
+  // network wave entirely. The 600 ms fixed timer that used to live here
+  // caused a regression because the prefetch usually didn't beat it.
+  _redirectAfterPrefetch(_postLoginTarget());
+}
+
+// ── Sign Up ───────────────────────────────────────────────────────────────────
+async function doSignUp() {
+  clearBanners(); clearFieldErrs();
+  var first = document.getElementById('suFirst').value.trim();
+  var last  = document.getElementById('suLast').value.trim();
+  var email = document.getElementById('suEmail').value.trim().toLowerCase();
+  var pw    = document.getElementById('suPw').value;
+  var pwc   = document.getElementById('suPwConf').value;
+  var ok    = true;
+  if (!first) { fieldErr('suFirstErr', t('err_first_req')); ok = false; }
+  if (!last)  { fieldErr('suLastErr',  t('err_last_req'));  ok = false; }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { fieldErr('suEmailErr', t('err_email_valid')); ok = false; }
+  if (pw.length < 8) {
+    fieldErr('suPwErr', t('err_pw_len')); ok = false;
+  } else if (!/[A-Z]/.test(pw)) {
+    fieldErr('suPwErr', t('err_pw_upper')); ok = false;
+  } else if (!/[0-9]/.test(pw)) {
+    fieldErr('suPwErr', t('err_pw_num')); ok = false;
+  } else if (!/[^A-Za-z0-9]/.test(pw)) {
+    fieldErr('suPwErr', t('err_pw_sym')); ok = false;
+  }
+  if (pw !== pwc)    { fieldErr('suPwConfErr', t('err_pw_match')); ok = false; }
+  if (!ok) return;
+
+  var fullName = first + ' ' + last;
+  var initials = (first[0] + last[0]).toUpperCase();
+
+  setLoading('btnSignUp', true, t('create_account'));
+
+  if (_inviteToken) {
+    // ── Invite signup: backend creates user pre-confirmed + accepts invite ──
+    // No confirmation email needed — they already proved ownership via invite link.
+    try {
+      var invResp = await fetch(API_URL + '/api/org/invite/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: _inviteToken, email: email, password: pw, name: fullName }),
+      });
+      var invResult = await invResp.json();
+      if (!invResp.ok) {
+        showErr(invResult.detail || t('err_create'));
+        setLoading('btnSignUp', false, t('create_account'));
+        return;
+      }
+      // Invite accepted by backend — clear pending token so dashboard won't retry
+      localStorage.removeItem('bt_pending_invite_token');
+      if (invResult.session && invResult.session.access_token) {
+        saveCompatSession(invResult.session.user, invResult.session.access_token, false);
+        showOk(t('msg_account_dashboard'));
+        _redirectAfterPrefetch(_postLoginTarget());
+      } else {
+        // Account created but auto-sign-in failed — ask them to sign in manually
+        showOk(t('msg_account_signin'));
+        setLoading('btnSignUp', false, t('create_account'));
+        showTab('signin');
+        var siEl = document.getElementById('siEmail');
+        if (siEl) siEl.value = email;
+      }
+    } catch(e) {
+      showErr(t('err_create'));
+      setLoading('btnSignUp', false, t('create_account'));
+    }
+    return;
+  }
+
+  // ── Regular signup (not from invite) ──────────────────────────────────
+  var { data, error } = await _supabase.auth.signUp({
+    email: email,
+    password: pw,
+    options: {
+      data: { name: fullName, initials: initials },
+      emailRedirectTo: window.location.origin + '/login.html' + (function() {
+        // Only when the person came with a deep link: _postLoginTarget falls
+        // back to plain dashboard.html, which needs no `next`.
+        if (!new URLSearchParams(window.location.search).get('next')) return '';
+        var target = _postLoginTarget('');
+        return target && target !== 'dashboard.html' ? '?next=' + encodeURIComponent(target) : '';
+      })()
+    }
+  });
+  if (error) {
+    showErr(error.message);
+    setLoading('btnSignUp', false, t('create_account'));
+    return;
+  }
+  // Supabase may require email confirmation — check
+  if (data.user && !data.session) {
+    showOk(t('msg_account_confirm'));
+    setLoading('btnSignUp', false, t('create_account'));
+    return;
+  }
+  if (data.session) {
+    saveCompatSession(data.user, data.session.access_token, false);
+    showOk(t('msg_account_dashboard'));
+    _redirectAfterPrefetch(_postLoginTarget('dashboard.html?new_user=1'));
+  }
+}
+
+// ── Reset Password ────────────────────────────────────────────────────────────
+async function doReset() {
+  clearBanners(); clearFieldErrs();
+  var email = document.getElementById('rstEmail').value.trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    fieldErr('rstEmailErr', t('err_email_pls'));
+    return;
+  }
+  setLoading('btnReset', true, t('btn_checking'));
+  // Check whether the email is registered before sending the reset link.
+  // Supabase's resetPasswordForEmail always returns success (to prevent
+  // enumeration in generic flows) so we verify server-side first.
+  try {
+    var checkResp = await fetch(API_URL + '/api/auth/check-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email })
+    });
+    if (checkResp.ok) {
+      var checkData = await checkResp.json();
+      if (!checkData.registered) {
+        setLoading('btnReset', false, t('send_reset'));
+        showErr(t('err_no_account'));
+        return;
+      }
+    }
+    // If the check fails (network / server error), fall through and attempt
+    // the reset anyway — degrade gracefully rather than block the user.
+  } catch (_) { /* fall through */ }
+
+  setLoading('btnReset', true, t('send_reset'));
+  var { error } = await _supabase.auth.resetPasswordForEmail(email, {
+    // Derive from current origin so reset links keep working when we add
+    // custom domains. All hosts must be allowlisted in Supabase Dashboard.
+    redirectTo: window.location.origin + '/login.html'
+  });
+  setLoading('btnReset', false, t('send_reset'));
+  if (error) {
+    showErr(error.message);
+  } else {
+    showOk(t('msg_reset_sent'));
+    document.getElementById('rstEmail').value = '';
+  }
+}
+
+// ── Set New Password (after clicking reset email link) ────────────────────────
+async function doSetPassword() {
+  clearBanners(); clearFieldErrs();
+  var pw     = document.getElementById('spPw').value;
+  var pwConf = document.getElementById('spPwConf').value;
+  var ok = true;
+  if (!pw || pw.length < 8) {
+    fieldErr('spPwErr', t('err_pw_len')); ok = false;
+  }
+  if (pw !== pwConf) {
+    fieldErr('spPwConfErr', t('err_pw_match')); ok = false;
+  }
+  if (!ok) return;
+  setLoading('btnSetPassword', true, t('btn_saving'));
+  var { error } = await _supabase.auth.updateUser({ password: pw });
+  setLoading('btnSetPassword', false, t('set_new_pw'));
+  if (error) {
+    showErr(error.message);
+  } else {
+    showOk(t('msg_pw_updated'));
+    setTimeout(function(){ window.location.href = _postLoginTarget(); }, 1200);
+  }
+}
+
+// ── Enter key ─────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', function(e) {
+  if (e.key !== 'Enter') return;
+  if (document.getElementById('formSignIn').style.display !== 'none') doSignIn();
+  else if (document.getElementById('formSignUp').style.display !== 'none') doSignUp();
+  else if (document.getElementById('formReset').style.display  !== 'none') doReset();
+  else if (document.getElementById('formSetPassword').style.display !== 'none') doSetPassword();
+});
+
+// ── Invite flow: persist token to localStorage so dashboard.html completes it ─
+// After Supabase auth the existing doSignIn/doSignUp redirect to dashboard.html.
+// dashboard.html's loadFromBackend detects 'bt_pending_invite_token' in localStorage,
+// calls POST /api/org/invite/accept with the authenticated user's ID, then clears it.
+if (_inviteToken) {
+  localStorage.setItem('bt_pending_invite_token', _inviteToken);
+}
+
+// ── Called by onAuthStateChange when email-confirmation link is clicked ────────
+// This path fires when Supabase sends a confirmation email (signUp with email
+// confirmation enabled) and the user clicks the link — the URL gets
+// #access_token=... appended. The token is already in localStorage from above;
+// just redirect to dashboard where it will be accepted.
+function _acceptInviteAndRedirect(userId, accessToken) {
+  _redirectAfterPrefetch(_postLoginTarget());
+}
+</script>
+<!-- Live-visitor heartbeat (anonymous; powers the owner-only #analytics live counter) -->
+</body>
+</html>

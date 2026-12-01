@@ -1,0 +1,15 @@
+{
+  "id": "/dashboard.html",
+  "name": "Construction Platform",
+  "short_name": "Construction",
+  "description": "Construction management software for contractors.",
+  "start_url": "/dashboard.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBFAF7",
+  "theme_color": "#2B4C7E",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

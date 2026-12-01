@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Invoice</title>
+  <!-- Social preview meta — what shows up when the invoice URL is pasted
+       into messaging, email previews, or shared on social. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Your invoice is ready">
+  <meta property="og:description" content="Review the invoice and pay online.">
+  <meta property="og:site_name" content="Construction Platform">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Your invoice is ready">
+  <meta name="twitter:description" content="Review the invoice and pay online.">
+  <meta name="theme-color" content="#2B4C7E">
+  <!-- Brand typography — Newsreader for editorial headlines, Inter Tight for
+       body. Matches the dashboard so the customer-facing surface feels like
+       it came from the same product. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Inter+Tight:wght@400;500;600;700&display=swap">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:     #2B4C7E;
+      --blue-dk:  #1f3a63;
+      --green:    #15803d;
+      --red:      #b91c1c;
+      --text1:    #15140F;
+      --text2:    #3c3a35;
+      --text3:    #6b6760;
+      --text4:    #9c9890;
+      --border:   #e8e4dc;
+      --bg:       #FBFAF7;  /* warm cream — page background */
+      --card:     #ffffff;
+      --paper-2:  #F1EEE5;  /* secondary surface for header card */
+      --radius:   12px;
+    }
+
+    body {
+      font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text2);
+      min-height: 100vh;
+      padding: 24px 16px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Loading / Error / Paid states ─────────────────────────────────────── */
+    #state-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 70vh;
+      text-align: center;
+      gap: 16px;
+    }
+    .state-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+    .state-icon svg { width: 32px; height: 32px; }
+    .state-icon.loading { background: #e8eef5; color: var(--blue); }
+    .state-icon.error   { background: #fee2e2; color: var(--red); }
+    .state-icon.paid    { background: #ecfdf5; color: var(--green); }
+    .state-icon.thanks  { background: #ecfdf5; color: var(--green); }
+    .state-title   { font-family: 'Newsreader', Georgia, serif; font-size: 26px; font-weight: 500; color: var(--text1); letter-spacing: -0.01em; }
+    .state-sub     { font-size: 15px; color: var(--text3); max-width: 340px; line-height: 1.5; }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e8eef5;
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Invoice card ───────────────────────────────────────────────────────── */
+    #invoice-wrap { display: none; max-width: 780px; margin: 0 auto; }
+
+    .inv-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(20,18,12,.04), 0 8px 32px rgba(20,18,12,.06);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    /* Header card — quiet cream surface (Tier 2 replaces the saturated blue
+       bar). Logo + serif company name on the left, invoice # on the right. */
+    .inv-header {
+      background: var(--paper-2);
+      padding: 28px 36px 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    .inv-logo {
+      width: 48px; height: 48px;
+      border-radius: 8px;
+      object-fit: contain;
+      background: #fff;
+      padding: 4px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .inv-logo-placeholder {
+      width: 48px; height: 48px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--blue);
+      flex-shrink: 0;
+    }
+    .inv-company-name {
+      font-family: 'Newsreader', Georgia, serif;
+      color: var(--text1);
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .inv-number {
+      margin-left: auto;
+      text-align: right;
+    }
+    .inv-number-label {
+      color: var(--text3);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .inv-number-val {
+      font-family: 'Newsreader', Georgia, serif;
+      color: var(--text1);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    /* Body */
+    .inv-body { padding: 36px; }
+
+    /* Status badge — sentence case, lower visual weight. */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 24px;
+      border: 1px solid transparent;
+    }
+    .status-badge.draft     { background: var(--paper-2); color: var(--text3); border-color: var(--border); }
+    .status-badge.sent      { background: #e8eef5; color: var(--blue); border-color: #d4dde9; }
+    .status-badge.paid      { background: #ecfdf5; color: var(--green); border-color: #bbf7d0; }
+    .status-badge.past-due  { background: #fee2e2; color: var(--red); border-color: #fca5a5; }
+    .status-badge.cancelled { background: var(--paper-2); color: var(--text3); border-color: var(--border); }
+
+    /* Meta grid */
+    .inv-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 520px) { .inv-meta { grid-template-columns: 1fr; } }
+
+    .meta-block {}
+    .meta-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text3);
+      margin-bottom: 6px;
+    }
+    .meta-val  { font-size: 14px; color: var(--text2); line-height: 1.55; }
+    .meta-val strong { color: var(--text1); font-size: 15px; font-weight: 600; }
+
+    /* Editorial headline — Tier 3 brand-level upgrade. Magazine-style
+       headline + dateline:
+         "Concrete Driveway Pour"               ← serif headline
+         "Billed to Pedro Hernandez · issued May 11, 2026"   ← caption
+       Makes the customer-facing surface feel like a document. */
+    .inv-headline { margin-bottom: 28px; }
+    .inv-headline-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text1);
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .inv-headline-caption {
+      font-size: 13px;
+      color: var(--text3);
+      line-height: 1.5;
+    }
+    .inv-headline-caption strong { color: var(--text2); font-weight: 600; }
+    /* Legacy subject element kept for the rare no-subject case. */
+    .inv-subject {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text1);
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      margin-bottom: 20px;
+    }
+
+    /* Line items — quieter header (no gray band; just a thicker bottom
+       border), more generous row padding for readability. */
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .items-table thead tr { background: transparent; }
+    .items-table th {
+      padding: 6px 12px 10px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text3);
+      border-bottom: 1.5px solid var(--text1);
+    }
+    .items-table th.right,
+    .items-table td.right { text-align: right; }
+    .items-table th.center,
+    .items-table td.center { text-align: center; }
+
+    .items-table tbody tr { border-bottom: 1px solid var(--border); }
+    .items-table tbody tr:last-child { border-bottom: none; }
+    .items-table td { padding: 14px 12px; color: var(--text2); vertical-align: top; }
+    .items-table td .item-name { font-weight: 600; color: var(--text1); }
+    .items-table td .item-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+    .items-table td.right { font-weight: 500; }
+    .items-table td.right.total-col { font-weight: 600; color: var(--text1); }
+
+    /* Summary */
+    .inv-summary {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+      margin-bottom: 32px;
+    }
+    .summary-inner { width: 260px; }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      font-size: 14px;
+      color: var(--text3);
+    }
+    .summary-row span:last-child { color: var(--text2); }
+    .summary-row.total {
+      border-top: 2px solid var(--text1);
+      margin-top: 4px;
+      padding-top: 12px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text1) !important;
+    }
+    .summary-row.total span { color: var(--text1) !important; }
+
+    /* Divider */
+    .inv-divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+    /* Client message / contract */
+    .inv-message { font-size: 14px; color: var(--text2); line-height: 1.65; margin-bottom: 24px; }
+    .inv-contract { font-size: 12px; color: var(--text4); line-height: 1.6; }
+
+    /* Pay section */
+    .pay-section {
+      background: #f9fafb;
+      border-radius: 10px;
+      padding: 24px;
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .pay-section .pay-amount {
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text1);
+      margin-bottom: 4px;
+    }
+    .pay-section .pay-label {
+      font-size: 13px;
+      color: var(--text3);
+      margin-bottom: 20px;
+    }
+    .btn-paypal {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #ffc439;
+      color: #003087;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background .15s, transform .1s;
+      box-shadow: 0 2px 8px rgba(255,196,57,.45);
+    }
+    .btn-paypal:hover { background: #f5b800; transform: translateY(-1px); }
+    .btn-paypal:active { transform: translateY(0); }
+
+    .btn-stripe {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #0073ea;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background .15s, transform .1s;
+      box-shadow: 0 2px 8px rgba(0,115,234,.35);
+    }
+    .btn-stripe:hover { background: #0061c8; transform: translateY(-1px); }
+    .btn-stripe:active { transform: translateY(0); }
+
+    .pay-methods { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+
+    /* Thank-you inline */
+    .pay-thanks {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 0 4px;
+    }
+    .pay-thanks-icon { font-size: 32px; }
+    .pay-thanks-title { font-size: 17px; font-weight: 700; color: var(--green); }
+    .pay-thanks-sub { font-size: 13px; color: var(--text3); }
+
+    /* Footer */
+    .inv-footer {
+      background: var(--paper-2);
+      padding: 16px 36px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text3);
+      border-top: 1px solid var(--border);
+    }
+    .inv-footer a { color: var(--blue); text-decoration: none; font-weight: 600; }
+    .inv-footer a:hover { text-decoration: underline; }
+
+    /* Paid notice — appears in the pay-section when invoice is paid. */
+    /* Receipt (paid invoices). Not inside .pay-section, which print hides. */
+    .rcpt-section { margin: 24px 0 8px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; break-inside: avoid; }
+    .rcpt-head { background: #f0fdf4; color: #166534; padding: 14px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+    .rcpt-title { font-size: 16px; font-weight: 800; flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+    .rcpt-print { font: inherit; font-size: 13px; font-weight: 700; color: #166534; background: #fff; border: 1px solid #86efac; border-radius: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+    .rcpt-rows { padding: 6px 18px 10px; }
+    .rcpt-row { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 14px; }
+    .rcpt-row:first-child { border-top: none; }
+    .rcpt-row > span:first-child { color: var(--text3); flex-shrink: 0; }
+    .rcpt-row > span:last-child { font-weight: 600; text-align: right; min-width: 0; overflow-wrap: anywhere; }
+    .rcpt-row.amount > span:last-child { font-size: 20px; font-weight: 800; color: #16a34a; }
+    .rcpt-note { padding: 0 18px 14px; font-size: 12px; color: var(--text3); }
+    .paid-notice {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      background: #ecfdf5;
+      border: 1px solid #bbf7d0;
+      border-radius: 8px;
+      padding: 14px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--green);
+    }
+
+    /* Inline pay-section error — replaces native alert() on payment-link
+       failures so the highest-trust page never shows a 1998-era OS dialog. */
+    .pay-error {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--red);
+      text-align: left;
+      margin-top: 12px;
+    }
+    .pay-error[hidden] { display: none; }
+    .pay-error svg { flex-shrink: 0; margin-top: 1px; }
+
+    @media (max-width: 520px) {
+      body { padding: 16px 12px 48px; }
+      .inv-header { padding: 22px 20px 18px; }
+      .inv-body   { padding: 24px 20px; }
+      .inv-footer { padding: 14px 20px; }
+      .inv-number-val { font-size: 19px; }
+      .inv-company-name { font-size: 20px; }
+      .inv-subject { font-size: 19px; }
+      .inv-headline-title { font-size: 23px; }
+      .inv-headline-caption { font-size: 12.5px; }
+      .summary-inner { width: 100%; }
+      .inv-summary { justify-content: stretch; }
+      .items-table { font-size: 13px; }
+      .items-table td, .items-table th { padding-left: 8px; padding-right: 8px; }
+      .pay-section { padding: 20px 16px; }
+      .btn-paypal, .btn-stripe { width: 100%; justify-content: center; }
+    }
+    /* Narrowest phones (≤360px) — wrap header so the invoice number gets
+       its own row instead of squeezing alongside the company name. */
+    @media (max-width: 360px) {
+      .inv-header { padding: 18px 16px 14px; flex-wrap: wrap; }
+      .inv-number { margin-left: 0; text-align: left; flex-basis: 100%; }
+      .inv-company-name { font-size: 18px; }
+      .inv-headline-title { font-size: 21px; }
+    }
+
+    /* Print stylesheet — clean PDF / printed output. Strips loading state,
+       drops shadows, forces white page background. Keeps brand typography. */
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .inv-card { box-shadow: none; border-radius: 0; border: none; }
+      .inv-header { background: #ffffff; border-bottom: 2px solid var(--text1); padding: 20px 28px; break-inside: avoid; }
+      .inv-footer { background: #ffffff; color: var(--text3); border-top: 1px solid var(--border); }
+      .pay-section, #state-screen, .rcpt-print { display: none !important; }
+      .rcpt-head { background: #ffffff; border-bottom: 1px solid var(--border); }
+      .items-table { font-size: 12px; }
+      .inv-body { padding: 24px 28px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading / error / paid state -->
+<div id="state-screen">
+  <div class="spinner"></div>
+</div>
+
+<!-- Invoice -->
+<div id="invoice-wrap">
+  <div class="inv-card">
+
+    <!-- Header -->
+    <div class="inv-header">
+      <div id="logo-wrap"></div>
+      <div id="company-name" class="inv-company-name"></div>
+      <div class="inv-number">
+        <div class="inv-number-label">Invoice</div>
+        <div id="inv-num" class="inv-number-val">#—</div>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="inv-body">
+
+      <!-- Status badge -->
+      <div id="status-badge" class="status-badge"></div>
+
+      <!-- Meta: Bill To + Invoice details -->
+      <div class="inv-meta">
+        <div class="meta-block">
+          <div class="meta-label">Billed To</div>
+          <div class="meta-val" id="client-block"></div>
+        </div>
+        <div class="meta-block" style="text-align:right">
+          <div class="meta-label">Details</div>
+          <div class="meta-val" id="inv-details"></div>
+        </div>
+      </div>
+
+      <!-- Editorial headline — populated in render() -->
+      <div id="inv-headline" class="inv-headline" style="display:none">
+        <div id="inv-headline-title" class="inv-headline-title"></div>
+        <div id="inv-headline-caption" class="inv-headline-caption"></div>
+      </div>
+
+      <!-- Legacy subject — only renders when no headline produced -->
+      <div id="inv-subject" class="inv-subject" style="display:none"></div>
+
+      <!-- Line items -->
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th class="center" style="width:60px">Qty</th>
+            <th class="right" style="width:110px">Unit Price</th>
+            <th class="right" style="width:110px">Total</th>
+          </tr>
+        </thead>
+        <tbody id="items-body"></tbody>
+      </table>
+
+      <!-- Financial summary -->
+      <div class="inv-summary">
+        <div class="summary-inner" id="summary-inner"></div>
+      </div>
+
+      <!-- Receipt (paid invoices only) -->
+      <div id="receipt-section" class="rcpt-section" style="display:none"></div>
+
+      <!-- Pay section (hidden when paid) -->
+      <div id="pay-section" class="pay-section" style="display:none">
+        <div class="pay-amount" id="pay-amount"></div>
+        <div class="pay-label">Total due</div>
+        <div id="pay-btn-wrap"></div>
+        <div class="pay-error" id="pay-error" hidden role="alert" aria-live="polite">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+          <span id="pay-error-msg"></span>
+        </div>
+        <div class="pay-thanks" id="pay-thanks">
+          <div class="pay-thanks-icon">&#10003;</div>
+          <div class="pay-thanks-title">Thank you for your payment!</div>
+          <div class="pay-thanks-sub">Your payment has been received. Keep this page for your records.</div>
+        </div>
+      </div>
+
+      <!-- Client message -->
+      <div id="client-msg" class="inv-message" style="display:none"></div>
+
+      <!-- Contract note -->
+      <div id="contract-note" class="inv-contract" style="display:none"></div>
+
+    </div><!-- /inv-body -->
+
+    <!-- Footer -->
+    <div class="inv-footer">
+      Sent via <a href="https://app.example.com" target="_blank">Construction Platform</a>
+    </div>
+
+  </div><!-- /inv-card -->
+</div><!-- /invoice-wrap -->
+
+<script>
+(function () {
+  'use strict';
+
+  var API_BASE = 'https://api.example.com';
+
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+
+  function esc(s) {
+    if (!s) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtMoney(n) {
+    var v = parseFloat(n) || 0;
+    return '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtDate(s) {
+    if (!s) return '—';
+    // Parse YYYY-MM-DD without timezone shift
+    var parts = String(s).split('-');
+    if (parts.length === 3) {
+      var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    return s;
+  }
+
+  // The day a payment was made. Online payments are stored by the server as a
+  // UTC time with no zone marker; read without one, a browser would take it as
+  // local time and could show the wrong day.
+  function fmtPaidDate(s) {
+    if (!s) return '';
+    var str = String(s);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return fmtDate(str);
+    if (/^\d{4}-\d{2}-\d{2}T[\d:.]+$/.test(str)) str += 'Z';
+    var d = new Date(str);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  var RCPT_METHODS = { stripe: 'Card (Stripe)', paypal: 'PayPal', cash: 'Cash', check: 'Check',
+                       bank: 'Bank transfer', zelle: 'Zelle', card: 'Card', other: 'Other' };
+
+  // Receipt for a paid invoice. Every value is escaped; a missing method or
+  // reference prints no line rather than a guess.
+  function receiptHtml(inv, t) {
+    var pay    = (inv.payment && typeof inv.payment === 'object') ? inv.payment : {};
+    var method = Object.prototype.hasOwnProperty.call(RCPT_METHODS, pay.method) ? pay.method : '';
+    var total  = Math.max(0, t.total);
+    var amount = parseFloat(inv.amountPaid);
+    if (!(amount > 0)) amount = total;
+    var balance = Math.max(0, Math.round((total - amount) * 100) / 100);
+    var rows = [];
+    function row(label, value, cls) {
+      rows.push('<div class="rcpt-row' + (cls ? ' ' + cls : '') + '"><span>' + esc(label) + '</span><span>' + esc(value) + '</span></div>');
+    }
+    row('Amount received', fmtMoney(amount), 'amount');
+    var inst = inv.installment;
+    if (inst && parseInt(inst.index) >= 1 && parseInt(inst.of) >= parseInt(inst.index)) {
+      row('Payment plan', 'Payment ' + parseInt(inst.index) + ' of ' + parseInt(inst.of));
+    }
+    var paidOn = fmtPaidDate(inv.paidAt);
+    if (paidOn) row('Date paid', paidOn);
+    if (method) row('Payment method', RCPT_METHODS[method]);
+    if (pay.reference) row((method === 'stripe' || method === 'paypal') ? 'Transaction ID' : 'Reference', String(pay.reference).slice(0, 80));
+    row('Invoice total', fmtMoney(total));
+    row('Balance on this invoice', fmtMoney(balance));
+    return '<div class="rcpt-head"><div class="rcpt-title">&#10003;&nbsp; Receipt for Invoice #' + esc(String(inv.invoiceNum || '')) + '</div>' +
+      '<button type="button" class="rcpt-print" id="rcpt-print">Print / Save as PDF</button></div>' +
+      '<div class="rcpt-rows">' + rows.join('') + '</div>' +
+      '<div class="rcpt-note">Payment received. Thank you! Keep this page for your records.</div>';
+  }
+
+  // A tax rate forwarded from an estimate is a BLENDED effective rate and can
+  // carry 4 decimals; trim for display only.
+  function fmtTaxPct(v) { return String(parseFloat((Number(v) || 0).toFixed(3))); }
+
+  function calcTotals(inv) {
+    var items    = inv.lineItems || [];
+    var subtotal = items.reduce(function (s, li) {
+      return s + ((li.qty || 0) * (parseFloat(li.unitPrice) || 0));
+    }, 0);
+    var discount = parseFloat(inv.discount) || 0;
+    if (inv.discountType === 'percent') discount = subtotal * discount / 100;
+    var taxRate = parseFloat(inv.tax) || 0;
+    var taxAmt  = (subtotal - discount) * taxRate / 100;
+    var deposits = parseFloat(inv.deposits) || 0;
+    var total    = subtotal - discount + taxAmt - deposits;
+    return { subtotal: subtotal, discount: discount, taxRate: taxRate, taxAmt: taxAmt, deposits: deposits, total: total };
+  }
+
+  // ── State rendering ───────────────────────────────────────────────────────────
+
+  function showState(type, title, sub) {
+    var ss = document.getElementById('state-screen');
+    ss.style.display = 'flex';
+    document.getElementById('invoice-wrap').style.display = 'none';
+
+    // Tier 3 — replace single-glyph icons with proper SVGs so the screens
+    // feel branded instead of generic.
+    var svgMap = {
+      error:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>',
+      paid:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>',
+      thanks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>'
+    };
+    var iconHtml = type === 'loading'
+      ? '<div class="spinner"></div>'
+      : '<div class="state-icon ' + type + '">' + (svgMap[type] || '?') + '</div>';
+
+    ss.innerHTML = iconHtml +
+      (title ? '<div class="state-title">' + esc(title) + '</div>' : '') +
+      (sub   ? '<div class="state-sub">'   + esc(sub)   + '</div>' : '');
+  }
+
+  // Inline pay-section error — replaces native alert() on payment failures.
+  // Passing an empty message clears the row (used to reset on retry).
+  function showPayError(msg) {
+    var box = document.getElementById('pay-error');
+    var label = document.getElementById('pay-error-msg');
+    if (!box || !label) return;
+    if (!msg) { box.hidden = true; label.textContent = ''; return; }
+    label.textContent = String(msg);
+    box.hidden = false;
+  }
+
+  // ── Build the invoice ─────────────────────────────────────────────────────────
+
+  function render(data, token) {
+    var inv     = data.invoice  || {};
+    var company = data.company  || {};
+    var paypal  = data.paypal   || {};
+    var stripe  = data.stripe   || {};
+
+    document.title = 'Invoice #' + (inv.invoiceNum || '') + (company.name ? ' — ' + company.name : '');
+
+    // Logo
+    var logoWrap = document.getElementById('logo-wrap');
+    if (company.logo) {
+      var img = document.createElement('img');
+      img.src = company.logo;
+      img.className = 'inv-logo';
+      img.alt = company.name || 'Logo';
+      img.onerror = function () { logoWrap.innerHTML = '<div class="inv-logo-placeholder">&#127959;</div>'; };
+      logoWrap.appendChild(img);
+    } else {
+      logoWrap.innerHTML = '<div class="inv-logo-placeholder">&#127959;</div>';
+    }
+
+    // Company name
+    document.getElementById('company-name').textContent = company.name || 'Construction Platform';
+
+    // Invoice number
+    document.getElementById('inv-num').textContent = inv.invoiceNum ? '#' + inv.invoiceNum : '#—';
+
+    // Status badge
+    var statusMap = {
+      'draft':     ['Draft', 'draft'],
+      'sent':      ['Sent', 'sent'],
+      'paid':      ['Paid', 'paid'],
+      'past-due':  ['Past Due', 'past-due'],
+      'cancelled': ['Cancelled', 'cancelled'],
+    };
+    var sm = statusMap[inv.status] || [inv.status || 'Unknown', 'draft'];
+    var badge = document.getElementById('status-badge');
+    badge.textContent = sm[0];
+    badge.className = 'status-badge ' + sm[1];
+
+    // Client block
+    var client = inv.client || {};
+    var clientLines = [];
+    if (client.company) clientLines.push('<strong>' + esc(client.company) + '</strong>');
+    if (client.name && client.name !== client.company) clientLines.push(esc(client.name));
+    if (client.email) clientLines.push(esc(client.email));
+    if (client.phone) clientLines.push(esc(client.phone));
+    if (client.billingAddress) clientLines.push(esc(client.billingAddress).replace(/\n/g, '<br>'));
+    document.getElementById('client-block').innerHTML = clientLines.join('<br>') || '—';
+
+    // Invoice details
+    var detLines = [];
+    detLines.push('<strong>Date:</strong> ' + esc(fmtDate(inv.issuedDate)));
+    if (inv.paymentDue) detLines.push('<strong>Due:</strong> ' + esc(inv.paymentDue));
+    if (inv.salesperson) detLines.push('<strong>Rep:</strong> ' + esc(inv.salesperson));
+    if (company.phone) detLines.push('<strong>Phone:</strong> ' + esc(company.phone));
+    if (company.email) detLines.push('<strong>Email:</strong> ' + esc(company.email));
+    document.getElementById('inv-details').innerHTML = detLines.join('<br>');
+
+    // ── Editorial headline (Tier 3) ─────────────────────────────────────────
+    // Subject as the serif headline, dateline carries who billed + when.
+    // Falls back to the legacy single-line .inv-subject only when no
+    // subject AND no client name are present (very old records).
+    var headlineEl = document.getElementById('inv-headline');
+    var hTitle     = document.getElementById('inv-headline-title');
+    var hCaption   = document.getElementById('inv-headline-caption');
+    var subjText   = (inv.subject || '').trim();
+    var clientName = (client.company || client.name || '').trim();
+    var companyName = (company && company.name) ? company.name.trim() : '';
+    var issuedDate = inv.issuedDate ? fmtDate(inv.issuedDate) : '';
+    if (subjText || clientName) {
+      hTitle.textContent = subjText || ('Invoice for ' + clientName);
+      var capParts = [];
+      if (clientName)  capParts.push('Billed to <strong>' + esc(clientName) + '</strong>');
+      if (companyName) capParts.push('from <strong>' + esc(companyName) + '</strong>');
+      if (issuedDate)  capParts.push('issued ' + esc(issuedDate));
+      hCaption.innerHTML = capParts.join(' &middot; ');
+      headlineEl.style.display = '';
+    } else if (subjText) {
+      // Legacy fallback — only when no client/company info available.
+      var subj = document.getElementById('inv-subject');
+      subj.textContent = subjText;
+      subj.style.display = '';
+    }
+
+    // Line items
+    var tbody = document.getElementById('items-body');
+    var items = inv.lineItems || [];
+    if (items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="padding:16px 12px;color:var(--text4);font-style:italic">No items</td></tr>';
+    } else {
+      tbody.innerHTML = items.map(function (li) {
+        var qty   = li.qty || 0;
+        var price = parseFloat(li.unitPrice) || 0;
+        var line  = qty * price;
+        return '<tr>' +
+          '<td><div class="item-name">' + esc(li.name || '—') + '</div>' +
+            (li.description ? '<div class="item-desc">' + esc(li.description) + '</div>' : '') +
+          '</td>' +
+          '<td class="center">' + esc(String(qty)) + '</td>' +
+          '<td class="right">' + esc(fmtMoney(price)) + '</td>' +
+          '<td class="right total-col">' + esc(fmtMoney(line)) + '</td>' +
+          '</tr>';
+      }).join('');
+    }
+
+    // Summary
+    var t = calcTotals(inv);
+    var sumRows = [];
+    sumRows.push('<div class="summary-row"><span>Subtotal</span><span>' + fmtMoney(t.subtotal) + '</span></div>');
+    if (t.discount) {
+      var dlabel = inv.discountType === 'percent'
+        ? 'Discount (' + (parseFloat(inv.discount) || 0) + '%)'
+        : 'Discount';
+      sumRows.push('<div class="summary-row"><span>' + esc(dlabel) + '</span><span>-' + fmtMoney(t.discount) + '</span></div>');
+    }
+    if (t.taxRate) {
+      sumRows.push('<div class="summary-row"><span>Tax (' + fmtTaxPct(t.taxRate) + '%)</span><span>' + fmtMoney(t.taxAmt) + '</span></div>');
+    }
+    if (t.deposits) {
+      sumRows.push('<div class="summary-row"><span>Deposit</span><span>-' + fmtMoney(t.deposits) + '</span></div>');
+    }
+    sumRows.push('<div class="summary-row total"><span>' + (inv.status === 'paid' ? 'Total' : 'Total Due') + '</span><span>' + fmtMoney(t.total) + '</span></div>');
+    document.getElementById('summary-inner').innerHTML = sumRows.join('');
+
+    // Client message
+    if (inv.clientMessage) {
+      var cm = document.getElementById('client-msg');
+      cm.innerHTML = esc(inv.clientMessage).replace(/\n/g, '<br>');
+      cm.style.display = '';
+    }
+
+    // Contract note
+    if (inv.contractNote) {
+      var cn = document.getElementById('contract-note');
+      cn.innerHTML = '<hr style="border:none;border-top:1px solid var(--border);margin-bottom:12px">' +
+        esc(inv.contractNote).replace(/\n/g, '<br>');
+      cn.style.display = '';
+    }
+
+    // Pay section
+    var paySection = document.getElementById('pay-section');
+    document.getElementById('pay-amount').textContent = fmtMoney(t.total);
+
+    var paypalSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="84" height="21" viewBox="0 0 124 33" style="vertical-align:middle;flex-shrink:0"><path fill="#003087" d="M46.211 6.749h-6.839a.95.95 0 0 0-.939.802l-2.766 17.537a.57.57 0 0 0 .564.658h3.265a.95.95 0 0 0 .939-.803l.746-4.73a.95.95 0 0 1 .938-.803h2.165c4.505 0 7.105-2.18 7.784-6.5.306-1.89.013-3.375-.872-4.415-.972-1.142-2.696-1.746-4.985-1.746zM47 13.154c-.374 2.454-2.249 2.454-4.062 2.454h-1.032l.724-4.583a.57.57 0 0 1 .563-.481h.473c1.235 0 2.4 0 3.002.704.359.42.469 1.044.332 1.906zM66.654 13.075h-3.275a.57.57 0 0 0-.563.481l-.145.916-.229-.332c-.709-1.029-2.29-1.373-3.868-1.373-3.619 0-6.71 2.741-7.312 6.586-.313 1.918.132 3.752 1.22 5.031.998 1.176 2.426 1.666 4.125 1.666 2.916 0 4.533-1.875 4.533-1.875l-.146.91a.57.57 0 0 0 .562.66h2.95a.95.95 0 0 0 .939-.803l1.77-11.209a.568.568 0 0 0-.561-.658zm-4.565 6.374c-.316 1.871-1.801 3.127-3.695 3.127-.951 0-1.711-.305-2.199-.883-.484-.574-.668-1.391-.514-2.301.295-1.855 1.805-3.152 3.67-3.152.93 0 1.686.309 2.184.892.499.589.697 1.411.554 2.317zM84.096 13.075h-3.291a.954.954 0 0 0-.787.417l-4.539 6.686-1.924-6.425a.953.953 0 0 0-.912-.678h-3.234a.57.57 0 0 0-.541.754l3.625 10.638-3.408 4.811a.57.57 0 0 0 .465.9h3.287a.949.949 0 0 0 .781-.408l10.946-15.8a.57.57 0 0 0-.468-.895z"/><path fill="#009cde" d="M94.992 6.749h-6.84a.95.95 0 0 0-.938.802l-2.766 17.537a.569.569 0 0 0 .562.658h3.51a.665.665 0 0 0 .656-.562l.785-4.971a.95.95 0 0 1 .938-.803h2.164c4.506 0 7.105-2.18 7.785-6.5.307-1.89.012-3.375-.873-4.415-.971-1.142-2.694-1.746-4.983-1.746zm.789 6.405c-.373 2.454-2.248 2.454-4.062 2.454h-1.031l.725-4.583a.568.568 0 0 1 .562-.481h.473c1.234 0 2.4 0 3.002.704.359.42.468 1.044.331 1.906zM115.434 13.075h-3.273a.567.567 0 0 0-.562.481l-.145.916-.23-.332c-.709-1.029-2.289-1.373-3.867-1.373-3.619 0-6.709 2.741-7.311 6.586-.312 1.918.131 3.752 1.219 5.031 1 1.176 2.426 1.666 4.125 1.666 2.916 0 4.533-1.875 4.533-1.875l-.146.91a.57.57 0 0 0 .564.66h2.949a.95.95 0 0 0 .938-.803l1.771-11.209a.571.571 0 0 0-.565-.658zm-4.565 6.374c-.314 1.871-1.801 3.127-3.695 3.127-.949 0-1.711-.305-2.199-.883-.484-.574-.666-1.391-.514-2.301.297-1.855 1.805-3.152 3.67-3.152.93 0 1.686.309 2.184.892.501.589.699 1.411.554 2.317zM119.295 7.23l-2.807 17.858a.569.569 0 0 0 .562.658h2.822c.469 0 .867-.34.939-.803l2.768-17.536a.57.57 0 0 0-.562-.659h-3.16a.571.571 0 0 0-.562.482z"/></svg>';
+
+    if (inv.status === 'paid') {
+      // The receipt replaces the "total due / pay" block.
+      var rc = document.getElementById('receipt-section');
+      rc.innerHTML = receiptHtml(inv, t);
+      rc.style.display = '';
+      var pb = document.getElementById('rcpt-print');
+      if (pb) pb.addEventListener('click', function () { window.print(); });
+    } else {
+      var btnWrap = document.getElementById('pay-btn-wrap');
+      var hasPayment = false;
+
+      // Stripe payment — show when Stripe is available for this user
+      if ((inv.paymentLink || stripe.available) && t.total > 0) {
+        hasPayment = true;
+        var cardIconSvg =
+          '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect><line x1="1" y1="10" x2="23" y2="10"></line></svg>';
+
+        if (inv.paymentLink) {
+          // Pre-generated link — go directly
+          var stripeBtn = document.createElement('a');
+          stripeBtn.href = inv.paymentLink;
+          stripeBtn.target = '_blank';
+          stripeBtn.rel = 'noopener noreferrer';
+          stripeBtn.className = 'btn-stripe';
+          stripeBtn.innerHTML = cardIconSvg + ' Pay by Card';
+          btnWrap.appendChild(stripeBtn);
+        } else {
+          // Generate on demand when customer clicks
+          var stripeBtn = document.createElement('button');
+          stripeBtn.className = 'btn-stripe';
+          stripeBtn.innerHTML = cardIconSvg + ' Pay by Card';
+          stripeBtn.style.border = 'none';
+          stripeBtn.style.cursor = 'pointer';
+          stripeBtn.onclick = function() {
+            stripeBtn.disabled = true;
+            stripeBtn.innerHTML = cardIconSvg + ' Loading\u2026';
+            showPayError('');
+            fetch(API_BASE + '/api/public/invoice/' + encodeURIComponent(token) + '/stripe-link', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' }
+            })
+            .then(function(r) { return r.json(); })
+            .then(function(j) {
+              if (j && j.url) {
+                inv.paymentLink = j.url;
+                // Swap button to direct link
+                var a = document.createElement('a');
+                a.href = j.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.className = 'btn-stripe';
+                a.innerHTML = cardIconSvg + ' Pay by Card';
+                stripeBtn.parentNode.replaceChild(a, stripeBtn);
+                a.click();
+              } else {
+                stripeBtn.disabled = false;
+                stripeBtn.innerHTML = cardIconSvg + ' Pay by Card';
+                showPayError(j && j.detail ? j.detail : 'Could not load payment. Please try again.');
+              }
+            })
+            .catch(function() {
+              stripeBtn.disabled = false;
+              stripeBtn.innerHTML = cardIconSvg + ' Pay by Card';
+              showPayError('Could not reach payment server. Please try again.');
+            });
+          };
+          btnWrap.appendChild(stripeBtn);
+        }
+      }
+
+      // PayPal button
+      if (paypal.connected && paypal.email && t.total > 0) {
+        hasPayment = true;
+        var ppUrl = buildPayPalUrl(paypal.email, t.total, inv.invoiceNum);
+        var ppBtn = document.createElement('a');
+        ppBtn.href = ppUrl;
+        ppBtn.target = '_blank';
+        ppBtn.rel = 'noopener noreferrer';
+        ppBtn.className = 'btn-paypal';
+        ppBtn.innerHTML = paypalSvg;
+        ppBtn.addEventListener('click', function () {
+          // Wait for the user to return from PayPal, then ask if they completed payment
+          var focusHandler = function () {
+            window.removeEventListener('focus', focusHandler);
+            // Small delay so the tab is fully visible before the confirm dialog
+            setTimeout(function () {
+              if (confirm('Did you complete your PayPal payment?\n\nClick OK if payment was successful, or Cancel if you did not pay.')) {
+                var thanks = document.getElementById('pay-thanks');
+                thanks.style.display = 'flex';
+                ppBtn.style.display = 'none';
+                var stripeEl = btnWrap.querySelector('.btn-stripe');
+                if (stripeEl) { stripeEl.style.display = 'none'; }
+              }
+            }, 300);
+          };
+          window.addEventListener('focus', focusHandler);
+        });
+        btnWrap.appendChild(ppBtn);
+      }
+
+      if (hasPayment) {
+        paySection.style.display = '';
+        btnWrap.className = 'pay-methods';
+      }
+    }
+
+    // Show the invoice
+    document.getElementById('state-screen').style.display = 'none';
+    document.getElementById('invoice-wrap').style.display = 'block';
+  }
+
+  // ── PayPal URL builder ────────────────────────────────────────────────────────
+
+  function buildPayPalUrl(raw, amount, invoiceNum) {
+    // Strip any URL prefixes the user may have stored
+    raw = raw.trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/^(?:www\.)?paypal\.(?:com\/paypalme|me)\//i, '');
+
+    var label = encodeURIComponent('Invoice #' + (invoiceNum || ''));
+
+    if (raw.indexOf('@') !== -1) {
+      // Email address → use cgi-bin endpoint
+      return 'https://www.paypal.com/cgi-bin/webscr?cmd=_xclick' +
+        '&business=' + encodeURIComponent(raw) +
+        '&amount=' + amount.toFixed(2) +
+        '&currency_code=USD' +
+        '&item_name=' + label;
+    }
+    // Username → paypal.me/USERNAME/AMOUNT
+    return 'https://www.paypal.com/paypalme/' + encodeURIComponent(raw) + '/' + amount.toFixed(2);
+  }
+
+  // ── Boot ─────────────────────────────────────────────────────────────────────
+
+  function boot() {
+    var params = new URLSearchParams(window.location.search);
+    var token  = params.get('token') || '';
+
+    if (!token || !/^[0-9a-f]{64}$/i.test(token)) {
+      showState('error', 'Invoice not found', 'The link you followed is invalid or has expired. Please contact the sender for a new link.');
+      return;
+    }
+
+    showState('loading');
+
+    fetch(API_BASE + '/api/public/invoice/' + encodeURIComponent(token))
+      .then(function (res) {
+        if (res.status === 404) {
+          showState('error', 'Invoice not found', 'This invoice link is invalid or has expired. Please contact the sender for a new link.');
+          return null;
+        }
+        if (!res.ok) {
+          showState('error', 'Something went wrong', 'We could not load this invoice right now. Please try again in a moment.');
+          return null;
+        }
+        return res.json();
+      })
+      .then(function (data) {
+        if (data) {
+          render(data, token);
+          fetch(API_BASE + '/api/public/invoice/' + encodeURIComponent(token) + '/view', { method: 'POST' })
+            .catch(function () { /* fire-and-forget */ });
+        }
+      })
+      .catch(function () {
+        showState('error', 'Something went wrong', 'We could not load this invoice right now. Please try again in a moment.');
+      });
+  }
+
+  boot();
+}());
+</script>
+</body>
+</html>

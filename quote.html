@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Quote</title>
+  <!-- Social preview meta — when this URL is pasted into messaging apps,
+       email clients, or shared on social, this is what shows up. Generic
+       since data isn't fetched until after page load; the contractor's
+       email body should still carry the specifics. -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Your quote is ready">
+  <meta property="og:description" content="View the quote, request changes, or accept online.">
+  <meta property="og:site_name" content="Construction Platform">
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="Your quote is ready">
+  <meta name="twitter:description" content="View the quote, request changes, or accept online.">
+  <meta name="theme-color" content="#2B4C7E">
+  <!-- Brand typography — Newsreader for editorial headlines, Inter Tight for
+       body. Matches the dashboard so the customer-facing surface feels like
+       it came from the same product. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Inter+Tight:wght@400;500;600;700&display=swap">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --blue:     #2B4C7E;
+      --blue-dk:  #1f3a63;
+      --green:    #15803d;
+      --green-lt: #ecfdf5;
+      --amber:    #b45309;
+      --amber-lt: #fffbeb;
+      --red:      #b91c1c;
+      --text1:    #15140F;  /* near-black warm */
+      --text2:    #3c3a35;
+      --text3:    #6b6760;
+      --text4:    #9c9890;
+      --border:   #e8e4dc;
+      --bg:       #FBFAF7;  /* warm cream — page background */
+      --card:     #ffffff;
+      --paper-2:  #F1EEE5;  /* secondary surface for header card */
+      --radius:   12px;
+    }
+
+    body {
+      font-family: 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text2);
+      min-height: 100vh;
+      padding: 24px 16px 64px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Loading / Error / State screens ────────────────────────────────────── */
+    #state-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 70vh;
+      text-align: center;
+      gap: 16px;
+    }
+    .state-icon {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+    }
+    .state-icon svg { width: 32px; height: 32px; }
+    .state-icon.loading  { background: #e8eef5; color: var(--blue); }
+    .state-icon.error    { background: #fee2e2; color: var(--red); }
+    .state-icon.expired  { background: #fef3c7; color: var(--amber); }
+    .state-icon.accepted { background: var(--green-lt); color: var(--green); }
+
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e8eef5;
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .state-title { font-family: 'Newsreader', Georgia, serif; font-size: 26px; font-weight: 500; color: var(--text1); letter-spacing: -0.01em; }
+    .state-sub   { font-size: 15px; color: var(--text3); max-width: 340px; line-height: 1.5; }
+
+    /* ── Quote card ──────────────────────────────────────────────────────────── */
+    #quote-wrap { display: none; max-width: 780px; margin: 0 auto; }
+
+    .qt-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: 0 1px 3px rgba(20,18,12,.04), 0 8px 32px rgba(20,18,12,.06);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    /* Header card — quiet cream surface (Tier 2 replaces the saturated blue
+       bar). Logo + serif company name on the left, quote # on the right,
+       thin border-bottom separates header from body content. */
+    .qt-header {
+      background: var(--paper-2);
+      padding: 28px 36px 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid var(--border);
+    }
+    .qt-logo {
+      width: 48px; height: 48px;
+      border-radius: 8px;
+      object-fit: contain;
+      background: #fff;
+      padding: 4px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .qt-logo-placeholder {
+      width: 48px; height: 48px;
+      border-radius: 8px;
+      background: #fff;
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      color: var(--blue);
+      flex-shrink: 0;
+    }
+    .qt-company-name {
+      font-family: 'Newsreader', Georgia, serif;
+      color: var(--text1);
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+    .qt-number {
+      margin-left: auto;
+      text-align: right;
+    }
+    .qt-number-label {
+      color: var(--text3);
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .qt-number-val {
+      font-family: 'Newsreader', Georgia, serif;
+      color: var(--text1);
+      font-size: 22px;
+      font-weight: 500;
+      letter-spacing: -0.01em;
+    }
+
+    /* Body */
+    .qt-body { padding: 36px; }
+
+    /* Status badge — sentence case, lower visual weight than the v1 design.
+       Sits inline above the meta grid so it reads as context, not headline. */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 24px;
+      border: 1px solid transparent;
+    }
+    .status-badge.awaiting-response  { background: #e8eef5; color: var(--blue); border-color: #d4dde9; }
+    .status-badge.approved           { background: var(--green-lt); color: var(--green); border-color: #bbf7d0; }
+    .status-badge.changes-requested  { background: var(--amber-lt); color: var(--amber); border-color: #fde68a; }
+    .status-badge.expired            { background: #fee2e2; color: var(--red); border-color: #fca5a5; }
+
+    /* Meta grid */
+    .qt-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      margin-bottom: 32px;
+    }
+    @media (max-width: 520px) { .qt-meta { grid-template-columns: 1fr; } }
+
+    .meta-block {}
+    .meta-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text3);
+      margin-bottom: 6px;
+    }
+    .meta-val  { font-size: 14px; color: var(--text2); line-height: 1.55; }
+    .meta-val strong { color: var(--text1); font-size: 15px; font-weight: 600; }
+
+    /* Editorial headline — Tier 3 brand-level upgrade. Replaces the old
+       single-line .qt-title with a magazine-style headline + dateline:
+         "Concrete Driveway Pour"          ← serif headline (subject)
+         "Prepared for Pedro Hernandez · sent May 11, 2026"   ← caption
+       Makes the customer-facing surface feel like a document, not a form. */
+    .qt-headline { margin-bottom: 28px; }
+    .qt-headline-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 28px;
+      font-weight: 500;
+      color: var(--text1);
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      margin-bottom: 6px;
+    }
+    .qt-headline-caption {
+      font-size: 13px;
+      color: var(--text3);
+      line-height: 1.5;
+    }
+    .qt-headline-caption strong { color: var(--text2); font-weight: 600; }
+    /* Legacy .qt-title kept for the rare case where a quote has no subject —
+       see render fallback. */
+    .qt-title {
+      font-family: 'Newsreader', Georgia, serif;
+      font-size: 22px;
+      font-weight: 500;
+      color: var(--text1);
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      margin-bottom: 24px;
+    }
+
+    /* Expiry banner */
+    .expiry-banner {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 13px;
+      color: #92400e;
+      font-weight: 600;
+      margin-bottom: 24px;
+    }
+    .expiry-banner.expired {
+      background: #fee2e2;
+      border-color: #fca5a5;
+      color: #991b1b;
+    }
+
+    /* Line items — quieter header (no gray band; just a thicker bottom
+       border), more generous row padding for readability. */
+    .items-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .items-table thead tr { background: transparent; }
+    .items-table th {
+      padding: 6px 12px 10px;
+      text-align: left;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text3);
+      border-bottom: 1.5px solid var(--text1);
+    }
+    .items-table th.right,
+    .items-table td.right { text-align: right; }
+    .items-table th.center,
+    .items-table td.center { text-align: center; }
+
+    .items-table tbody tr { border-bottom: 1px solid var(--border); }
+    .items-table tbody tr:last-child { border-bottom: none; }
+    .items-table td { padding: 14px 12px; color: var(--text2); vertical-align: top; }
+    .items-table td .item-name { font-weight: 600; color: var(--text1); }
+    .items-table td .item-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+    .items-table td.right { font-weight: 500; }
+    .items-table td.right.total-col { font-weight: 600; color: var(--text1); }
+    /* Optional add-ons: shown with their price, excluded from the total. Muted so
+       the amount does not read as part of the column that sums into Total. */
+    .opt-badge {
+      display: inline-block; font-size: 10px; font-weight: 600; letter-spacing: .02em;
+      background: var(--paper-2); color: var(--text3);
+      border-radius: 20px; padding: 1px 8px; margin-left: 6px; vertical-align: middle;
+    }
+    .items-table tr.opt-row td { color: var(--text3); }
+    .items-table tr.opt-row td.right.total-col { font-weight: 500; color: var(--text3); }
+    .opt-note { font-size: 11px; color: var(--text3); margin-top: 2px; }
+
+    /* Summary */
+    .qt-summary {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 16px;
+      margin-bottom: 32px;
+    }
+    .summary-inner { width: 260px; }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 7px 0;
+      font-size: 14px;
+      color: var(--text3);
+    }
+    .summary-row span:last-child { color: var(--text2); }
+    .summary-row.total {
+      border-top: 2px solid var(--text1);
+      margin-top: 4px;
+      padding-top: 12px;
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text1) !important;
+    }
+    .summary-row.total span { color: var(--text1) !important; }
+
+    /* Divider */
+    .qt-divider { border: none; border-top: 1px solid var(--border); margin: 28px 0; }
+
+    /* Client message / terms */
+    .qt-message { font-size: 14px; color: var(--text2); line-height: 1.65; margin-bottom: 24px; }
+    .qt-terms   { font-size: 12px; color: var(--text4); line-height: 1.6; }
+
+    /* ── Acceptance section ───────────────────────────────────────────────────── */
+    .accept-section {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 10px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    .accept-section h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text1);
+      margin-bottom: 6px;
+    }
+    .accept-section .accept-sub {
+      font-size: 13px;
+      color: var(--text3);
+      margin-bottom: 20px;
+      line-height: 1.5;
+    }
+
+    .sig-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text3);
+      margin-bottom: 6px;
+    }
+    .sig-input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 22px;
+      font-family: 'Brush Script MT', 'Palatino Linotype', Georgia, cursive;
+      color: var(--text1);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color .15s;
+      background: #fff;
+      letter-spacing: 0.5px;
+    }
+    .sig-input:focus { border-color: var(--green); }
+    .sig-input::placeholder {
+      color: var(--text4);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+    }
+    .sig-hint {
+      font-size: 11px;
+      color: var(--text4);
+      margin-top: 6px;
+    }
+
+    .accept-agree {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 16px;
+      margin-bottom: 20px;
+    }
+    .accept-agree input[type=checkbox] {
+      margin-top: 2px;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      cursor: pointer;
+      accent-color: var(--green);
+    }
+    .accept-agree label {
+      font-size: 13px;
+      color: var(--text2);
+      line-height: 1.5;
+      cursor: pointer;
+    }
+
+    .btn-accept {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--green);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 14px 28px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s, opacity .15s;
+      font-family: inherit;
+    }
+    .btn-accept:hover  { background: #15803d; transform: translateY(-1px); }
+    .btn-accept:active { transform: translateY(0); }
+    .btn-accept:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* ── Canvas signature pad ────────────────────────────────────────────────── */
+    .sig-pad-wrap {
+      position: relative;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      overflow: hidden;
+      transition: border-color .15s;
+    }
+    .sig-pad-wrap.focused { border-color: var(--green); }
+    .sig-pad-wrap canvas {
+      display: block;
+      width: 100%;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    .sig-pad-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: 'Newsreader', Georgia, serif;
+      font-style: italic;
+      font-size: 15px;
+      color: var(--text4);
+      pointer-events: none;
+      user-select: none;
+      transition: opacity .2s;
+      letter-spacing: 0.01em;
+    }
+    .sig-pad-actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 6px;
+    }
+    .btn-clear-sig {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      color: var(--text3);
+      cursor: pointer;
+      font-family: inherit;
+      transition: border-color .15s, color .15s;
+    }
+    .btn-clear-sig:hover { border-color: var(--red); color: var(--red); }
+
+    /* ── Changes request section ──────────────────────────────────────────────── */
+    .changes-toggle {
+      text-align: center;
+      margin-bottom: 12px;
+    }
+    .changes-toggle-btn {
+      background: none;
+      border: none;
+      color: var(--text3);
+      font-size: 13px;
+      cursor: pointer;
+      text-decoration: underline;
+      font-family: inherit;
+      padding: 4px;
+    }
+    .changes-toggle-btn:hover { color: var(--text2); }
+
+    .changes-section {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 24px;
+      display: none;
+    }
+    .changes-section h3 {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text1);
+      margin-bottom: 6px;
+    }
+    .changes-section .changes-sub {
+      font-size: 13px;
+      color: var(--text3);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .changes-note {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text1);
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      resize: vertical;
+      outline: none;
+      transition: border-color .15s;
+      background: #fff;
+      min-height: 80px;
+    }
+    .changes-note:focus { border-color: var(--amber); }
+
+    .btn-request-changes {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--amber);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 22px;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s, opacity .15s;
+      font-family: inherit;
+      margin-top: 14px;
+    }
+    .btn-request-changes:hover  { background: #b45309; transform: translateY(-1px); }
+    .btn-request-changes:active { transform: translateY(0); }
+    .btn-request-changes:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+    /* Already-accepted / changes banner */
+    .status-notice {
+      border-radius: 10px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .status-notice.accepted {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+    }
+    .status-notice.changes-requested {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+    }
+    .status-notice-icon { font-size: 32px; margin-bottom: 8px; }
+    .status-notice-title { font-size: 17px; font-weight: 700; color: var(--text1); margin-bottom: 4px; }
+    .status-notice-sub   { font-size: 14px; color: var(--text3); line-height: 1.5; }
+
+    /* Footer */
+    .qt-footer {
+      background: var(--paper-2);
+      padding: 16px 36px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--text3);
+      border-top: 1px solid var(--border);
+    }
+    .qt-footer a { color: var(--blue); text-decoration: none; font-weight: 600; }
+    .qt-footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 520px) {
+      body { padding: 16px 12px 48px; }
+      .qt-header { padding: 22px 20px 18px; }
+      .qt-body   { padding: 24px 20px; }
+      .qt-footer { padding: 14px 20px; }
+      .qt-number-val { font-size: 19px; }
+      .qt-company-name { font-size: 20px; }
+      .qt-title { font-size: 19px; }
+      .qt-headline-title { font-size: 23px; }
+      .qt-headline-caption { font-size: 12.5px; }
+      .summary-inner { width: 100%; }
+      .qt-summary { justify-content: stretch; }
+      /* Five columns do not fit a phone even at 13px with 8px padding, and
+         .qt-card clips its overflow — so the client's own Total column was cut
+         off and unreachable. Give the table its own horizontal scroller, which is
+         the platform's standard treatment for wide content; clipping at the
+         container just hides data. */
+      .items-table {
+        font-size: 13px;
+        display: block;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+      }
+      .items-table td, .items-table th { padding-left: 8px; padding-right: 8px; }
+      /* The Description column repeats what already renders under the item name
+         (.item-desc). Dropping the duplicate on phones lets the client's own Total
+         column fit without scrolling — collapse first, scroll only what is left. */
+      .items-table th:nth-child(2),
+      .items-table td:nth-child(2) { display: none; }
+      /* Push acceptance/changes sections to use the full body width on phone */
+      .accept-section, .changes-section { padding: 20px 16px; }
+      .btn-accept, .btn-request-changes { width: 100%; justify-content: center; }
+    }
+    /* Narrowest phones (≤360px) — drop logo + name to stack vertically so
+       the right-side quote number gets enough room. */
+    @media (max-width: 360px) {
+      .qt-header { padding: 18px 16px 14px; flex-wrap: wrap; }
+      .qt-number { margin-left: 0; text-align: left; flex-basis: 100%; }
+      .qt-company-name { font-size: 18px; }
+      .qt-headline-title { font-size: 21px; }
+    }
+
+    /* Print stylesheet — clean PDF / printed output. Strips the spinner,
+       drops shadows, forces a white page background so toner isn't wasted
+       on the warm-cream tint. Keeps brand typography. */
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .qt-card { box-shadow: none; border-radius: 0; border: none; }
+      .qt-header { background: #ffffff; border-bottom: 2px solid var(--text1); padding: 20px 28px; break-inside: avoid; }
+      .qt-footer { background: #ffffff; color: var(--text3); border-top: 1px solid var(--border); }
+      .accept-section, .changes-section, .changes-toggle, #state-screen { display: none !important; }
+      /* Undo the phone scroller: on paper overflow cannot be scrolled, it just cuts. */
+      .items-table { font-size: 12px; display: table; overflow-x: visible; }
+      .items-table th:nth-child(2),
+      .items-table td:nth-child(2) { display: table-cell; }
+      .qt-body { padding: 24px 28px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Loading / error state -->
+<div id="state-screen">
+  <div class="spinner"></div>
+</div>
+
+<!-- Quote -->
+<div id="quote-wrap">
+  <div class="qt-card">
+
+    <!-- Header -->
+    <div class="qt-header">
+      <div id="logo-wrap"></div>
+      <div id="company-name" class="qt-company-name"></div>
+      <div class="qt-number">
+        <div class="qt-number-label">Quote</div>
+        <div id="qt-num" class="qt-number-val">#—</div>
+      </div>
+    </div>
+
+    <!-- Body -->
+    <div class="qt-body">
+
+      <!-- Status badge -->
+      <div id="status-badge" class="status-badge"></div>
+
+      <!-- Editorial headline — populated in render() -->
+      <div id="qt-headline" class="qt-headline" style="display:none">
+        <div id="qt-headline-title" class="qt-headline-title"></div>
+        <div id="qt-headline-caption" class="qt-headline-caption"></div>
+      </div>
+
+      <!-- Expiry banner -->
+      <div id="expiry-banner" style="display:none"></div>
+
+      <!-- Legacy quote title — only renders when no subject is set -->
+      <div id="qt-title" class="qt-title" style="display:none"></div>
+
+      <!-- Meta: Prepared For + Quote details -->
+      <div class="qt-meta">
+        <div class="meta-block">
+          <div class="meta-label">Prepared For</div>
+          <div class="meta-val" id="client-block"></div>
+        </div>
+        <div class="meta-block" style="text-align:right">
+          <div class="meta-label">Details</div>
+          <div class="meta-val" id="qt-details"></div>
+        </div>
+      </div>
+
+      <!-- Line items -->
+      <table class="items-table">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th style="width:38%">Description</th>
+            <th class="right" style="width:110px">Unit Price</th>
+            <th class="center" style="width:60px">Qty</th>
+            <th class="right" style="width:110px">Total</th>
+          </tr>
+        </thead>
+        <tbody id="items-body"></tbody>
+      </table>
+
+      <!-- Financial summary -->
+      <div class="qt-summary">
+        <div class="summary-inner" id="summary-inner"></div>
+      </div>
+
+      <!-- Client message -->
+      <div id="client-msg" class="qt-message" style="display:none"></div>
+
+      <!-- Terms -->
+      <div id="qt-terms" class="qt-terms" style="display:none"></div>
+
+      <!-- ── Acceptance / Changes section ─────────────────────────────────── -->
+      <div id="action-section"></div>
+
+    </div><!-- /qt-body -->
+
+    <!-- Footer -->
+    <div class="qt-footer">
+      Sent via <a href="https://app.example.com" target="_blank">Construction Platform</a>
+    </div>
+
+  </div><!-- /qt-card -->
+</div><!-- /quote-wrap -->
+
+<script>
+(function () {
+  'use strict';
+
+  var API_BASE = 'https://api.example.com';
+
+  // ── Helpers ───────────────────────────────────────────────────────────────────
+
+  function esc(s) {
+    if (!s) return '';
+    return String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function fmtMoney(n, currency) {
+    var v = parseFloat(n) || 0;
+    var sym = currency || '$';
+    return sym + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function fmtDate(s) {
+    if (!s) return '—';
+    var parts = String(s).split('-');
+    if (parts.length >= 3) {
+      var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+      return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    }
+    return s;
+  }
+
+  // Optional lines are add-ons the client has NOT agreed to. They are shown on the
+  // page (marked, with their price) but excluded from subtotal/discount/tax/total,
+  // matching quoteSubtotal() in the dashboard and the quote's own PDF. The quote's
+  // tax rate is a blended effective rate derived from base lines only, so including
+  // optional lines here would also tax the client on scope they never accepted.
+  function calcTotals(quote) {
+    var items    = quote.lineItems || [];
+    var currency = quote.currency || '$';
+    var subtotal = items.reduce(function (s, li) {
+      return li.optional ? s : s + ((li.qty || 0) * (parseFloat(li.unitPrice) || 0));
+    }, 0);
+    var optionalTotal = items.reduce(function (s, li) {
+      return li.optional ? s + ((li.qty || 0) * (parseFloat(li.unitPrice) || 0)) : s;
+    }, 0);
+    var discount = parseFloat(quote.discount) || 0;
+    if (quote.discountType === 'percent') discount = subtotal * discount / 100;
+    var taxRate = parseFloat(quote.tax) || 0;
+    var taxAmt  = (subtotal - discount) * taxRate / 100;   // net of discount (O1)
+    var total   = Math.max(0, subtotal - discount + taxAmt);
+    return { subtotal: subtotal, discount: discount, taxRate: taxRate, taxAmt: taxAmt, total: total, currency: currency, optionalTotal: optionalTotal };
+  }
+
+  // Tax rates converted from an estimate are a BLENDED effective rate and can
+  // carry 4 decimals. Trim to at most 3 and drop trailing zeros so a client
+  // sees "6.111%" or "8.25%", never "8.2500%".
+  function fmtTaxPct(v) {
+    var n = Number(v) || 0;
+    return String(parseFloat(n.toFixed(3)));
+  }
+
+  // ── State rendering ───────────────────────────────────────────────────────────
+
+  function showState(type, title, sub) {
+    var ss = document.getElementById('state-screen');
+    ss.style.display = 'flex';
+    document.getElementById('quote-wrap').style.display = 'none';
+
+    // Tier 3 — replace single-glyph icons with proper SVGs so the screens
+    // feel branded instead of generic. Same color tokens as before; the
+    // visual upgrade is the precision of the marks themselves.
+    var svgMap = {
+      error:    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>',
+      expired:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+      accepted: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="8 12.5 11 15.5 16 9.5"/></svg>'
+    };
+    var iconHtml = type === 'loading'
+      ? '<div class="spinner"></div>'
+      : '<div class="state-icon ' + type + '">' + (svgMap[type] || '?') + '</div>';
+
+    ss.innerHTML = iconHtml
+      + (title ? '<div class="state-title">' + esc(title) + '</div>' : '')
+      + (sub   ? '<div class="state-sub">'   + esc(sub)   + '</div>' : '');
+  }
+
+  function showQuote() {
+    document.getElementById('state-screen').style.display = 'none';
+    document.getElementById('quote-wrap').style.display = 'block';
+  }
+
+  // ── Token from URL ────────────────────────────────────────────────────────────
+
+  var token = (new URLSearchParams(window.location.search)).get('token') || '';
+  if (!token) { showState('error', 'Invalid link', 'This link is missing a quote token.'); return; }
+
+  // ── Fetch quote ───────────────────────────────────────────────────────────────
+
+  fetch(API_BASE + '/api/public/quote/' + encodeURIComponent(token))
+    .then(function (r) {
+      if (r.status === 404) throw { type: 'notfound' };
+      if (r.status === 410) throw { type: 'expired' };
+      if (!r.ok) throw { type: 'error' };
+      return r.json();
+    })
+    .then(function (data) {
+      // Fire-and-forget view tracking — notify contractor on first open
+      fetch(API_BASE + '/api/public/quote/' + encodeURIComponent(token) + '/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      }).catch(function () {});
+
+      render(data);
+    })
+    .catch(function (err) {
+      if (err && err.type === 'notfound') {
+        showState('error', 'Quote not found', 'This link may be invalid or the quote has been deleted.');
+      } else if (err && err.type === 'expired') {
+        showState('expired', 'Quote expired', 'This quote has expired. Please contact the contractor for an updated quote.');
+      } else {
+        showState('error', 'Something went wrong', 'Could not load this quote. Please try again or contact the contractor.');
+      }
+    });
+
+  // ── Render ────────────────────────────────────────────────────────────────────
+
+  function render(data) {
+    var quote    = data.quote    || {};
+    var company  = data.company  || {};
+    var expired  = data.expired  || false;
+    var alreadyAccepted           = data.already_accepted          || false;
+    var alreadyChangesRequested   = data.already_changes_requested || false;
+    var currency = quote.currency || '$';
+
+    // ── Header ──────────────────────────────────────────────────────────────
+    var logoWrap = document.getElementById('logo-wrap');
+    if (company.logo) {
+      var img = document.createElement('img');
+      img.src = company.logo; img.className = 'qt-logo'; img.alt = company.name || '';
+      img.onerror = function () { this.style.display = 'none'; };
+      logoWrap.appendChild(img);
+    } else {
+      logoWrap.innerHTML = '<div class="qt-logo-placeholder">🏗</div>';
+    }
+    document.getElementById('company-name').textContent = company.name || 'Your Contractor';
+    document.getElementById('qt-num').textContent = '#' + (quote.quoteNum || quote.id || '—');
+    document.title = 'Quote #' + (quote.quoteNum || '') + (company.name ? ' — ' + company.name : '');
+
+    // ── Status badge ─────────────────────────────────────────────────────────
+    var badge = document.getElementById('status-badge');
+    var statusMap = {
+      'awaiting-response':  { cls: 'awaiting-response',  label: 'Awaiting Response' },
+      'approved':           { cls: 'approved',           label: 'Accepted' },
+      'changes-requested':  { cls: 'changes-requested',  label: 'Changes Requested' },
+    };
+    var statusInfo = statusMap[data.status] || { cls: 'awaiting-response', label: 'Pending Review' };
+    if (expired && !alreadyAccepted && !alreadyChangesRequested) {
+      statusInfo = { cls: 'expired', label: 'Expired' };
+    }
+    badge.className = 'status-badge ' + statusInfo.cls;
+    badge.textContent = statusInfo.label;
+
+    // ── Expiry banner ────────────────────────────────────────────────────────
+    var expiryBanner = document.getElementById('expiry-banner');
+    var expiresAt = quote.expiresAt || '';
+    if (expiresAt) {
+      expiryBanner.style.display = 'flex';
+      if (expired && !alreadyAccepted) {
+        expiryBanner.className = 'expiry-banner expired';
+        expiryBanner.innerHTML = '<span>⚠️</span><span>This quote expired on <strong>' + fmtDate(expiresAt) + '</strong>. Contact the contractor for a revised quote.</span>';
+      } else {
+        expiryBanner.className = 'expiry-banner';
+        expiryBanner.innerHTML = '<span>📅</span><span>This quote is valid until <strong>' + fmtDate(expiresAt) + '</strong>.</span>';
+      }
+    }
+
+    // ── Title ────────────────────────────────────────────────────────────────
+    // ── Editorial headline (Tier 3) ─────────────────────────────────────────
+    // Subject as the serif headline; dateline carries client + company + date.
+    // Falls back to the legacy single-line qt-title only when no subject AND
+    // no client name are present (very old records).
+    var client = quote.client || {};
+    var headlineEl = document.getElementById('qt-headline');
+    var hTitle    = document.getElementById('qt-headline-title');
+    var hCaption  = document.getElementById('qt-headline-caption');
+    var titleText = (quote.title || '').trim();
+    var clientName = (client.company || client.name || '').trim();
+    var companyName = (company && company.name) ? company.name.trim() : '';
+    var sentDate    = quote.createdAt ? fmtDate(quote.createdAt.substring(0, 10)) : '';
+    if (titleText || clientName) {
+      // Headline prefers the quote subject; falls back to a "Quote for {client}" framing.
+      hTitle.textContent = titleText || ('Quote for ' + clientName);
+      // Caption assembles only the segments we actually have.
+      var capParts = [];
+      if (clientName)  capParts.push('Prepared for <strong>' + esc(clientName) + '</strong>');
+      if (companyName) capParts.push('by <strong>' + esc(companyName) + '</strong>');
+      if (sentDate)    capParts.push('sent ' + esc(sentDate));
+      hCaption.innerHTML = capParts.join(' &middot; ');
+      headlineEl.style.display = '';
+    } else {
+      // Legacy fallback — old records with neither subject nor client.
+      var titleEl = document.getElementById('qt-title');
+      if (titleText) { titleEl.textContent = titleText; titleEl.style.display = ''; }
+    }
+
+    // ── Client + meta ────────────────────────────────────────────────────────
+    var clientBlock = document.getElementById('client-block');
+    var clientHtml = '';
+    if (client.company || client.name) clientHtml += '<strong>' + esc(client.company || client.name) + '</strong><br>';
+    if (client.propertyAddress)        clientHtml += esc(client.propertyAddress) + '<br>';
+    if (client.email)                  clientHtml += '<a href="mailto:' + esc(client.email) + '" style="color:var(--blue)">' + esc(client.email) + '</a><br>';
+    clientBlock.innerHTML = clientHtml || '—';
+
+    var detailsEl = document.getElementById('qt-details');
+    var detailHtml = '';
+    if (quote.createdAt) detailHtml += 'Created: ' + fmtDate(quote.createdAt.substring(0, 10)) + '<br>';
+    if (company.email)   detailHtml += '<a href="mailto:' + esc(company.email) + '" style="color:var(--blue)">' + esc(company.email) + '</a><br>';
+    if (company.phone)   detailHtml += esc(company.phone) + '<br>';
+    if (company.website) detailHtml += '<a href="' + esc(company.website) + '" target="_blank" style="color:var(--blue)">' + esc(company.website) + '</a><br>';
+    detailsEl.innerHTML = detailHtml || '—';
+
+    // ── Line items ────────────────────────────────────────────────────────────
+    var items   = quote.lineItems || [];
+    var tbody   = document.getElementById('items-body');
+    if (items.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text4);padding:24px">No items listed</td></tr>';
+    } else {
+      items.forEach(function (li) {
+        var qty    = li.qty || 0;
+        var price  = parseFloat(li.unitPrice) || 0;
+        var total  = qty * price;
+        var tr     = document.createElement('tr');
+        // An optional line stays on the page with its price so the client can see
+        // what is on offer, but it is marked and excluded from the total. Dropping
+        // it silently would leave a total that does not match the lines above it.
+        if (li.optional) tr.className = 'opt-row';
+        tr.innerHTML = '<td><div class="item-name">' + esc(li.name || '')
+          + (li.optional ? '<span class="opt-badge">Optional</span>' : '') + '</div>'
+          + (li.description ? '<div class="item-desc">' + esc(li.description) + '</div>' : '')
+          + '</td>'
+          + '<td>' + esc(li.description || '') + '</td>'
+          + '<td class="right">' + fmtMoney(price, currency) + '</td>'
+          + '<td class="center">' + esc(String(qty)) + '</td>'
+          + '<td class="right total-col">' + fmtMoney(total, currency) + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    // ── Totals ────────────────────────────────────────────────────────────────
+    var t = calcTotals(quote);
+    var si = document.getElementById('summary-inner');
+    var summHtml = '<div class="summary-row"><span>Subtotal</span><span>' + fmtMoney(t.subtotal, currency) + '</span></div>';
+    if (t.discount) summHtml += '<div class="summary-row"><span>Discount</span><span style="color:#059669">-' + fmtMoney(t.discount, currency) + '</span></div>';
+    if (t.taxRate)  summHtml += '<div class="summary-row"><span>Tax (' + fmtTaxPct(t.taxRate) + '%)</span><span>' + fmtMoney(t.taxAmt, currency) + '</span></div>';
+    summHtml += '<div class="summary-row total"><span>Total</span><span>' + fmtMoney(t.total, currency) + '</span></div>';
+    // Reconciles the page: without this the line column visibly sums to more than
+    // the Total and the client has no way to tell why.
+    if (t.optionalTotal > 0) {
+      summHtml += '<div class="summary-row"><span>Optional add-ons available</span><span>'
+        + fmtMoney(t.optionalTotal, currency) + '</span></div>'
+        + '<div class="opt-note">Optional items are not included in the total above.</div>';
+    }
+    si.innerHTML = summHtml;
+
+    // ── Client message + terms ─────────────────────────────────────────────
+    var clientMsg = document.getElementById('client-msg');
+    if (quote.clientMessage) {
+      clientMsg.textContent = quote.clientMessage;
+      clientMsg.style.display = '';
+    }
+    var termsEl = document.getElementById('qt-terms');
+    if (quote.termsAndConditions) {
+      termsEl.textContent = quote.termsAndConditions;
+      termsEl.style.display = '';
+    }
+
+    // ── Action section ────────────────────────────────────────────────────────
+    var actionSection = document.getElementById('action-section');
+
+    if (alreadyAccepted) {
+      // Quote already accepted — show confirmation
+      var acceptedBy = quote.acceptedBy || 'the customer';
+      var acceptedAt = quote.acceptedAt ? fmtDate(quote.acceptedAt.substring(0, 10)) : '';
+      actionSection.innerHTML = '<div class="status-notice accepted">'
+        + '<div class="status-notice-icon">✅</div>'
+        + '<div class="status-notice-title">Quote Accepted</div>'
+        + '<div class="status-notice-sub">This quote was accepted by <strong>' + esc(acceptedBy) + '</strong>'
+        + (acceptedAt ? ' on ' + acceptedAt : '') + '. '
+        + 'The contractor has been notified.</div>'
+        + '</div>';
+      showQuote();
+      return;
+    }
+
+    if (alreadyChangesRequested) {
+      var changedBy   = quote.changesRequestedBy  || 'the customer';
+      var changedAt   = quote.changesRequestedAt  ? fmtDate(quote.changesRequestedAt.substring(0, 10)) : '';
+      var changedNote = quote.changesRequestedNote || '';
+      actionSection.innerHTML = '<div class="status-notice changes-requested">'
+        + '<div class="status-notice-icon">✏️</div>'
+        + '<div class="status-notice-title">Changes Requested</div>'
+        + '<div class="status-notice-sub"><strong>' + esc(changedBy) + '</strong> requested changes'
+        + (changedAt ? ' on ' + changedAt : '')
+        + (changedNote ? ': <em>"' + esc(changedNote) + '"</em>' : '') + '. '
+        + 'The contractor has been notified.</div>'
+        + '</div>';
+      showQuote();
+      return;
+    }
+
+    if (expired) {
+      // Quote expired — no actions available
+      actionSection.innerHTML = '<div class="status-notice" style="background:#fee2e2;border:1px solid #fca5a5">'
+        + '<div class="status-notice-icon">⏱</div>'
+        + '<div class="status-notice-title">Quote Expired</div>'
+        + '<div class="status-notice-sub">This quote has passed its expiration date. '
+        + 'Please contact the contractor to request a revised quote.</div>'
+        + '</div>';
+      showQuote();
+      return;
+    }
+
+    // ── Active quote — show accept + changes form ─────────────────────────
+    var wrap = document.createElement('div');
+
+    // Divider
+    var hr = document.createElement('hr');
+    hr.className = 'qt-divider';
+    wrap.appendChild(hr);
+
+    // Accept section
+    var acceptSec = document.createElement('div');
+    acceptSec.className = 'accept-section';
+    var totalDisplay = fmtMoney(t.total, currency);
+    acceptSec.innerHTML = '<h3>Accept This Quote</h3>'
+      + '<div class="accept-sub">Draw your signature below and click "Accept Quote" to confirm your agreement to the scope of work and total of <strong>' + totalDisplay + '</strong>.</div>';
+
+    // Name field (identifies the signer)
+    var nameLbl = document.createElement('div');
+    nameLbl.className = 'sig-label';
+    nameLbl.textContent = 'Your Full Name';
+    acceptSec.appendChild(nameLbl);
+
+    var nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'sig-input';
+    nameInput.placeholder = 'Type your full name';
+    nameInput.autocomplete = 'name';
+    nameInput.style.fontSize = '16px';
+    nameInput.style.marginBottom = '16px';
+    acceptSec.appendChild(nameInput);
+
+    // Canvas signature pad
+    var sigLbl = document.createElement('div');
+    sigLbl.className = 'sig-label';
+    sigLbl.textContent = 'Your Signature';
+    acceptSec.appendChild(sigLbl);
+
+    var padWrap = document.createElement('div');
+    padWrap.className = 'sig-pad-wrap';
+
+    var sigCanvas = document.createElement('canvas');
+    sigCanvas.height = 160;
+    padWrap.appendChild(sigCanvas);
+
+    var padHint = document.createElement('div');
+    padHint.className = 'sig-pad-hint';
+    padHint.textContent = 'Draw your signature here';
+    padWrap.appendChild(padHint);
+    acceptSec.appendChild(padWrap);
+
+    var padActions = document.createElement('div');
+    padActions.className = 'sig-pad-actions';
+    var clearBtn = document.createElement('button');
+    clearBtn.type = 'button';
+    clearBtn.className = 'btn-clear-sig';
+    clearBtn.textContent = 'Clear';
+    padActions.appendChild(clearBtn);
+    acceptSec.appendChild(padActions);
+
+    var sigHint = document.createElement('div');
+    sigHint.className = 'sig-hint';
+    sigHint.textContent = 'Use your mouse or finger to draw your signature.';
+    acceptSec.appendChild(sigHint);
+
+    // ── Canvas drawing logic ──────────────────────────────────────────────────
+    var ctx        = sigCanvas.getContext('2d');
+    var isDrawing  = false;
+    var hasSigned  = false;
+
+    function resizeCanvas() {
+      var rect = padWrap.getBoundingClientRect();
+      var w = rect.width || 600;
+      // Preserve existing drawing across resize
+      var img = sigCanvas.toDataURL();
+      sigCanvas.width  = Math.round(w * window.devicePixelRatio);
+      sigCanvas.height = 160 * window.devicePixelRatio;
+      sigCanvas.style.height = '160px';
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth   = 2.2;
+      ctx.lineCap     = 'round';
+      ctx.lineJoin    = 'round';
+      if (hasSigned) {
+        var imgEl = new Image();
+        imgEl.onload = function () { ctx.drawImage(imgEl, 0, 0, w, 160); };
+        imgEl.src = img;
+      }
+    }
+
+    function getPos(e) {
+      var rect = sigCanvas.getBoundingClientRect();
+      var src  = e.touches ? e.touches[0] : e;
+      return { x: src.clientX - rect.left, y: src.clientY - rect.top };
+    }
+
+    function startDraw(e) {
+      e.preventDefault();
+      isDrawing = true;
+      padWrap.classList.add('focused');
+      var p = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+    }
+
+    function draw(e) {
+      if (!isDrawing) return;
+      e.preventDefault();
+      var p = getPos(e);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      if (!hasSigned) {
+        hasSigned = true;
+        padHint.style.opacity = '0';
+      }
+    }
+
+    function endDraw(e) {
+      if (!isDrawing) return;
+      isDrawing = false;
+      padWrap.classList.remove('focused');
+    }
+
+    sigCanvas.addEventListener('mousedown',  startDraw);
+    sigCanvas.addEventListener('mousemove',  draw);
+    sigCanvas.addEventListener('mouseup',    endDraw);
+    sigCanvas.addEventListener('mouseleave', endDraw);
+    sigCanvas.addEventListener('touchstart', startDraw, { passive: false });
+    sigCanvas.addEventListener('touchmove',  draw,      { passive: false });
+    sigCanvas.addEventListener('touchend',   endDraw);
+
+    clearBtn.onclick = function () {
+      ctx.clearRect(0, 0, sigCanvas.width / window.devicePixelRatio, sigCanvas.height / window.devicePixelRatio);
+      hasSigned = false;
+      padHint.style.opacity = '1';
+    };
+
+    // Size canvas after it's in the DOM
+    setTimeout(resizeCanvas, 0);
+
+    var agreeRow = document.createElement('div');
+    agreeRow.className = 'accept-agree';
+    var checkId = 'accept-agree-cb';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.id = checkId;
+    var lbl = document.createElement('label');
+    lbl.htmlFor = checkId;
+    lbl.textContent = 'I have reviewed and agree to the scope of work, pricing, and any terms listed above.';
+    agreeRow.appendChild(cb);
+    agreeRow.appendChild(lbl);
+    acceptSec.appendChild(agreeRow);
+
+    var acceptBtn = document.createElement('button');
+    acceptBtn.className = 'btn-accept';
+    acceptBtn.innerHTML = '✓ Accept Quote — ' + totalDisplay;
+    acceptSec.appendChild(acceptBtn);
+
+    wrap.appendChild(acceptSec);
+
+    // Changes section toggle
+    var toggleWrap = document.createElement('div');
+    toggleWrap.className = 'changes-toggle';
+    var toggleBtn = document.createElement('button');
+    toggleBtn.className = 'changes-toggle-btn';
+    toggleBtn.textContent = 'Need changes? Request a revision instead →';
+    toggleWrap.appendChild(toggleBtn);
+    wrap.appendChild(toggleWrap);
+
+    var changesSec = document.createElement('div');
+    changesSec.className = 'changes-section';
+    changesSec.innerHTML = '<h3>Request Changes</h3>'
+      + '<div class="changes-sub">Let the contractor know what you\'d like adjusted. They\'ll revise the quote and send you an updated version.</div>';
+
+    var changeSigLbl = document.createElement('div');
+    changeSigLbl.className = 'sig-label';
+    changeSigLbl.textContent = 'Your name';
+    changesSec.appendChild(changeSigLbl);
+
+    var changeSigInput = document.createElement('input');
+    changeSigInput.type = 'text';
+    changeSigInput.className = 'sig-input';
+    changeSigInput.placeholder = 'Type your full name';
+    changeSigInput.autocomplete = 'name';
+    changeSigInput.style.fontSize = '16px';
+    changesSec.appendChild(changeSigInput);
+
+    var noteLbl = document.createElement('div');
+    noteLbl.className = 'sig-label';
+    noteLbl.style.marginTop = '14px';
+    noteLbl.textContent = 'Your Note (optional)';
+    changesSec.appendChild(noteLbl);
+
+    var noteArea = document.createElement('textarea');
+    noteArea.className = 'changes-note';
+    noteArea.placeholder = 'Describe what you\'d like changed...';
+    changesSec.appendChild(noteArea);
+
+    var changesBtn = document.createElement('button');
+    changesBtn.className = 'btn-request-changes';
+    changesBtn.innerHTML = '✏ Send Change Request';
+    changesSec.appendChild(changesBtn);
+
+    wrap.appendChild(changesSec);
+    actionSection.appendChild(wrap);
+
+    // ── Toggle changes section ─────────────────────────────────────────────
+    toggleBtn.onclick = function () {
+      var open = changesSec.style.display !== 'none' && changesSec.style.display !== '';
+      if (open) {
+        changesSec.style.display = 'none';
+        toggleBtn.textContent = 'Need changes? Request a revision instead →';
+      } else {
+        changesSec.style.display = 'block';
+        toggleBtn.textContent = '↑ Hide change request form';
+        setTimeout(function () { changesSec.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 50);
+      }
+    };
+
+    // ── Accept handler ─────────────────────────────────────────────────────
+    acceptBtn.onclick = function () {
+      var name = nameInput.value.trim();
+      if (!name) { nameInput.focus(); nameInput.style.borderColor = 'var(--red)'; return; }
+      if (!hasSigned) { padWrap.classList.add('focused'); padWrap.style.borderColor = 'var(--red)'; return; }
+      if (!cb.checked) { lbl.style.color = 'var(--red)'; return; }
+      nameInput.style.borderColor = '';
+      padWrap.style.borderColor = '';
+      lbl.style.color = '';
+
+      var signatureDataUrl = sigCanvas.toDataURL('image/png');
+
+      acceptBtn.disabled = true;
+      acceptBtn.textContent = 'Submitting…';
+
+      fetch(API_BASE + '/api/public/quote/' + encodeURIComponent(token) + '/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, signature_image: signatureDataUrl }),
+      })
+        .then(function (r) {
+          if (r.status === 409) throw { type: 'conflict', message: 'This quote has already been accepted.' };
+          if (r.status === 410) throw { type: 'expired', message: 'This quote has expired.' };
+          if (!r.ok) throw { type: 'error', message: 'Something went wrong. Please try again.' };
+          return r.json();
+        })
+        .then(function () {
+          // Replace action section with success confirmation
+          actionSection.innerHTML = '<div class="status-notice accepted">'
+            + '<div class="status-notice-icon">✅</div>'
+            + '<div class="status-notice-title">Quote Accepted</div>'
+            + '<div class="status-notice-sub">Thank you, <strong>' + esc(name) + '</strong>! '
+            + 'Your acceptance has been recorded and the contractor has been notified. '
+            + 'They will be in touch shortly.</div>'
+            + '</div>';
+          badge.className = 'status-badge approved';
+          badge.textContent = 'Accepted';
+        })
+        .catch(function (err) {
+          acceptBtn.disabled = false;
+          acceptBtn.innerHTML = '✓ Accept Quote — ' + totalDisplay;
+          var msg = (err && err.message) || 'Something went wrong. Please try again.';
+          var errEl = acceptSec.querySelector('.accept-error') || document.createElement('div');
+          errEl.className = 'accept-error';
+          errEl.style.cssText = 'color:var(--red);font-size:13px;margin-top:10px;font-weight:600';
+          errEl.textContent = msg;
+          if (!acceptSec.querySelector('.accept-error')) acceptSec.appendChild(errEl);
+          // Re-scale canvas in case layout shifted
+          setTimeout(resizeCanvas, 0);
+        });
+    };
+
+    // ── Request changes handler ────────────────────────────────────────────
+    changesBtn.onclick = function () {
+      var name = changeSigInput.value.trim();
+      if (!name) { changeSigInput.focus(); changeSigInput.style.borderColor = 'var(--red)'; return; }
+      changeSigInput.style.borderColor = '';
+
+      changesBtn.disabled = true;
+      changesBtn.textContent = 'Submitting…';
+
+      fetch(API_BASE + '/api/public/quote/' + encodeURIComponent(token) + '/request-changes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name, note: noteArea.value.trim() }),
+      })
+        .then(function (r) {
+          if (r.status === 409) throw { type: 'conflict', message: 'This quote has already been accepted.' };
+          if (!r.ok) throw { type: 'error', message: 'Something went wrong. Please try again.' };
+          return r.json();
+        })
+        .then(function () {
+          actionSection.innerHTML = '<div class="status-notice changes-requested">'
+            + '<div class="status-notice-icon">✏️</div>'
+            + '<div class="status-notice-title">Change Request Sent</div>'
+            + '<div class="status-notice-sub">Thanks, <strong>' + esc(name) + '</strong>. '
+            + 'Your request has been sent to the contractor'
+            + (noteArea.value.trim() ? ': <em>"' + esc(noteArea.value.trim()) + '"</em>' : '') + '. '
+            + 'They\'ll revise the quote and send you an updated version.</div>'
+            + '</div>';
+          badge.className = 'status-badge changes-requested';
+          badge.textContent = 'Changes Requested';
+        })
+        .catch(function (err) {
+          changesBtn.disabled = false;
+          changesBtn.innerHTML = '✏ Send Change Request';
+          var msg = (err && err.message) || 'Something went wrong. Please try again.';
+          var errEl = changesSec.querySelector('.changes-error') || document.createElement('div');
+          errEl.className = 'changes-error';
+          errEl.style.cssText = 'color:var(--red);font-size:13px;margin-top:10px;font-weight:600';
+          errEl.textContent = msg;
+          if (!changesSec.querySelector('.changes-error')) changesSec.appendChild(errEl);
+        });
+    };
+
+    showQuote();
+  }
+
+})();
+</script>
+</body>
+</html>
